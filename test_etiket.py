@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import etiket
-from test_uret import AHRI_ETIKET, AHRI_YETENEK, kaynak_yaz
+from test_uret import AHRI_DOSYA, AHRI_ETIKET, AHRI_YETENEK, kaynak_yaz
 
 SINYAL = etiket.sinyaller({"spells": AHRI_YETENEK})
 
@@ -81,6 +81,55 @@ class CozTesti(unittest.TestCase):
         self.assertEqual(etiket._onda([1, 1, 1]), [4, 3, 3])
 
 
+class YapiTesti(unittest.TestCase):
+    OLCU = etiket.yapi_olcusu(AHRI_DOSYA)
+
+    def coz(self, yapi, roller=("mage",), ek=None, esyalar=None, koridorlar=("mid",)):
+        return etiket.yapi_coz({"yapi": yapi, "ek": ek or {}}, list(koridorlar), list(roller), self.OLCU, esyalar)
+
+    def test_olcu(self):
+        self.assertEqual(self.OLCU, {"ad": 0, "ap": 60, "mana": True, "vurus": False, "can": False,
+                                     "iyilesme": True, "kalkan": False})
+        d = {"hero": {"mp": "200", "mpperlevel": "0"}, "spells": [
+            {"name": "q", "description": "普攻造成（+75%额外攻击力）（+3%额外生命值）物理伤害，回复12.5%总攻击力生命值"}]}
+        self.assertEqual(etiket.yapi_olcusu(d), {"ad": 88, "ap": 0, "mana": False, "vurus": True, "can": True,
+                                                 "iyilesme": True, "kalkan": False})  # enerji mana değildir
+
+    def test_gecerli_yapi(self):
+        e, hata, uyari = self.coz({"mid": "ani_buyucu buyu mana calma +tear +yok", "support": "buyuleyici buyu takim"},
+                                  roller=("mage", "support"), esyalar={"tear"}, koridorlar=("mid", "support"))
+        self.assertEqual(hata, [])
+        self.assertEqual(uyari, ["yapi mid: imza eşyası pakette yok, yok sayıldı (yok)"])
+        self.assertEqual(e, {"mid": {"sinif": "ani_buyucu", "olcek": "buyu", "sapma": ["mana", "calma"], "imza": ["tear"]},
+                             "support": {"sinif": "buyuleyici", "olcek": "buyu", "sapma": ["takim"], "imza": []}})
+
+    def test_hatalar(self):
+        for yapi, beklenen in (
+                (None, "heronun koridorları yazılmalı (mid)"), ({"top": "ani_buyucu buyu"}, "heronun koridorları"),
+                ({"mid": "buyucu buyu"}, "'<sınıf> <ölçek>"), ({"mid": "ani_buyucu"}, "'<sınıf> <ölçek>"),
+                ({"mid": "ani_buyucu ap"}, "ölçekler fiz buyu karma"), ({"mid": "ani_buyucu buyu guc"}, "sapmalar"),
+                ({"mid": "ani_buyucu buyu mana mana"}, "en çok 3 sapma"),
+                ({"mid": "ani_buyucu buyu mana hiz calma takim"}, "en çok 3 sapma"),
+                ({"mid": "ani_buyucu buyu +a +b +c"}, "+imza +imza"),
+                ({"mid": "nisanci buyu"}, "yapi.sinif: sınıf role uymuyor (mage)"),
+                ({"mid": "ani_buyucu fiz"}, "yapi.olcek: ölçek oran yönüne uymuyor (fiziksel 0, büyü 60)"),
+                ({"mid": "ani_buyucu buyu kilic can"}, "yapi.can: sapmanın metinde dayanağı yok"),
+                ({"mid": "ani_buyucu buyu kilic"}, "yapi.kilic: sapmanın metinde dayanağı yok")):
+            with self.subTest(yapi=yapi):
+                self.assertIn(beklenen, " | ".join(self.coz(yapi)[1]))
+        self.assertEqual(self.coz({"mid": "ani_buyucu karma hiz"})[1], [])  # karma ve hız ölçüsüz
+        self.assertEqual(self.coz({"mid": "ani_buyucu fiz"}, ek={"yapi.olcek": "build fiziksel"})[1], [])
+        self.assertIn("ek yapi.olcek: gereksiz", " | ".join(self.coz({"mid": "ani_buyucu buyu"}, ek={"yapi.olcek": "x"})[1]))
+        self.assertEqual(etiket.coz(dict(AHRI_ETIKET, hareket="1:4", ek={"yapi.olcek": "x"}), SINYAL)[1], [])  # yapı gerekçesi
+
+    def test_oneri(self):
+        self.assertEqual(etiket.yapi_oneri(["mid", "support"], ["mage"], self.OLCU),
+                         {"mid": "ani_buyucu buyu", "support": "ani_buyucu buyu"})
+        o = etiket.yapi_oneri(["top"], [], dict(self.OLCU, ad=90))
+        self.assertEqual(o, {"top": "dalici fiz"})
+        self.assertEqual(etiket.yapi_coz({"yapi": o}, ["top"], ["fighter"], dict(self.OLCU, ad=90))[1], [])
+
+
 class KomutTesti(unittest.TestCase):
     def setUp(self):
         self.gecici = tempfile.TemporaryDirectory()
@@ -118,12 +167,15 @@ class KomutTesti(unittest.TestCase):
         self.assertEqual(kod, 1)
         self.assertIn("✗ Ahri: kalkan:1", cikti)
         self.assertIn("✗ Yok: kaynakta böyle hero yok", cikti)
+        self.dosya.write_text(json.dumps({"Ahri": dict(AHRI_ETIKET, hareket="1:4", yapi={"mid": "nisanci buyu"})}))
+        self.assertIn("✗ Ahri: yapi.sinif", self.kos("muhurle")[1])  # yapı hatası da mühürü durdurur
         self.assertNotIn("iz", json.loads(self.dosya.read_text())["Ahri"])
 
     def test_ozet_metin_ve_kullanim_hatasi(self):
         self.dosya.write_text("{}")
         kod, cikti = self.kos("ozet")
         self.assertIn(" 3  12 kk.buyule(2) buyu", cikti)
+        self.assertIn(" yapı ölçüsü: fiziksel 0 · büyü 60 · mana iyilesme", cikti)
         self.assertIn("SONUÇ: ozet ✓ 1 hero · etiketsiz kalan 1", cikti)
         self.assertIn("1 q: 造成145真实伤害", self.kos("metin", "Ahri")[1])
         self.assertEqual(self.kos("ozet", "Kimse"), (2, "SONUÇ: ozet ✗ bilinmeyen ya da etiketsiz hero: Kimse"))

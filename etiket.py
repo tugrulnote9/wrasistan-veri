@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Hero yetenek etiketleri: resmî yetenek metninden sinyal çıkarır; elle etiketi (etiket.json) denetler, mühürler.
+"""Hero etiketleri (yetenek ve yapı): resmî yetenek metninden sinyal çıkarır; elle etiketi (etiket.json) denetler, mühürler.
 
 Kullanım: python3 etiket.py [--kaynak DİZİN] ozet [-n SAYI] [HERO…] | metin HERO | denetle | muhurle [HERO…]
-  ozet      etiketsiz heroların (ya da adı verilenlerin) yetenek yetenek sinyal özeti
+  ozet      etiketsiz heroların (ya da adı verilenlerin) yetenek yetenek sinyal özeti ve yapı ölçüsü
   metin     heronun resmî yetenek metni (Çince; anlaşmazlıkta okunur)
   denetle   etiket.json: biçim, kaynak gösterilen yetenekte sinyal var mı, mühür güncel mi
   muhurle   denetimi geçen heroya o anki sinyalin izini yazar (adsız: izi olmayan ya da eskimiş hepsi)
@@ -38,6 +38,19 @@ SINYAL = {
     "fiz": "物理伤害", "buyu": "魔法伤害", "gercek": "真实伤害",
 }
 OZET_EK = {"vurus": "普攻", "kritik": "暴击", "hiz": "移动速度|移速"}  # yalnız özette görünür; ize ve denetime girmez
+# Hero yapısı (kendi build'inin temeli, K-10): sınıf → uyduğu roller; uymayan sınıf `ek` gerekçesi ister.
+SINIFLAR = {
+    "nisanci": ("marksman",), "suikastci": ("assassin",), "duellocu": ("fighter", "assassin"), "dalici": ("fighter",),
+    "dev": ("fighter", "tank"), "oncu": ("tank",), "gardiyan": ("tank", "support"),
+    "ani_buyucu": ("mage", "assassin"), "savas_buyucusu": ("mage", "fighter"), "topcu": ("mage", "marksman"),
+    "buyuleyici": ("support",), "yakalayici": ("support", "tank", "mage"),
+}
+OLCEKLER = ("fiz", "buyu", "karma")
+# Sapma → dayandığı ölçü (yapi_olcusu); None: ölçüsüz, serbest.
+SAPMALAR = {"mana": ("mana",), "hiz": None, "isabet": ("vurus",), "kilic": ("vurus",), "can": ("can",),
+            "calma": ("iyilesme",), "takim": ("iyilesme", "kalkan")}
+ROL_SINIF = {"assassin": "suikastci", "fighter": "dalici", "mage": "ani_buyucu", "marksman": "nisanci",
+             "support": "buyuleyici", "tank": "oncu"}  # etiketsiz heronun geçici sınıfı (K-4)
 # Geçici etiket (K-4): ilk role göre ani, surekli, saldiri, kritik, dayanik, menzil, durtme.
 ROL_ONERI = {"assassin": (3, 1, 1, 0, 0, 0, 0), "fighter": (1, 2, 2, 0, 2, 0, 0), "mage": (2, 1, 0, 0, 0, 1, 1),
              "marksman": (1, 3, 3, 2, 0, 1, 1), "support": (0, 0, 0, 0, 1, 1, 1), "tank": (0, 1, 1, 0, 3, 0, 0)}
@@ -64,6 +77,59 @@ def sinyaller(hero_dosyasi):
     return sonuc
 
 
+def yapi_olcusu(hero_dosyasi):
+    """Yapı etiketinin sınandığı ölçü: oran toplamları (fiziksel, büyü) ve sapmaların dayanakları."""
+    metin = "\n".join(m for _, _, m, _ in _metinler(hero_dosyasi))
+    def toplam(ad):
+        return round(sum(float(x) for x in re.findall(rf"(\d+(?:\.\d+)?)%(?:额外|总)?{ad}", metin)))
+    h, sinyal = hero_dosyasi["hero"], {s for v in sinyaller(hero_dosyasi).values() for s in v}
+    return {"ad": toplam("攻击力"), "ap": toplam("法术强度"),
+            "mana": float(h.get("mp") or 0) > 0 and float(h.get("mpperlevel") or 0) > 0,
+            "vurus": bool(re.search("普攻|普通攻击", metin)), "can": bool(re.search("额外生命值|自身(?:最大)?生命值", metin)),
+            "iyilesme": "iyilesme" in sinyal, "kalkan": "kalkan" in sinyal}
+
+
+def yapi_coz(ham, koridorlar, roller, olcu, esya_idleri=None):
+    """Elle yazılan `yapi` → (paket biçimi, hatalar, uyarılar). Koridor başına '<sınıf> <ölçek> [sapma…] [+imza…]'."""
+    yapi, ek = ham.get("yapi"), {k[5:]: v for k, v in ham.get("ek", {}).items() if k.startswith("yapi.")}
+    if not isinstance(yapi, dict) or set(yapi) != set(koridorlar):
+        return {}, [f"yapi {yapi!r}: heronun koridorları yazılmalı ({' '.join(koridorlar)})"], []
+    hata, uyari, e, gereken = [], [], {}, set()
+    for koridor in koridorlar:
+        parca = str(yapi[koridor]).split()
+        imza, parca = [p[1:] for p in parca if p.startswith("+")], [p for p in parca if not p.startswith("+")]
+        sinif, olcek, sapma = (parca + ["", ""])[0], (parca + ["", ""])[1], parca[2:]
+        if sinif not in SINIFLAR or olcek not in OLCEKLER or set(sapma) - set(SAPMALAR) or len(sapma) > 3 \
+                or len(set(sapma)) != len(sapma) or len(imza) > 2:
+            hata.append(f"yapi {koridor} {yapi[koridor]!r}: '<sınıf> <ölçek> [en çok 3 sapma] [+imza +imza]'; sınıflar "
+                        f"{' '.join(SINIFLAR)}; ölçekler {' '.join(OLCEKLER)}; sapmalar {' '.join(SAPMALAR)}")
+            continue
+        if not set(roller) & set(SINIFLAR[sinif]):
+            gereken.add("sinif")
+        if (olcek == "fiz" and olcu["ap"] > olcu["ad"]) or (olcek == "buyu" and olcu["ad"] > olcu["ap"]):
+            gereken.add("olcek")
+        gereken |= {s for s in sapma if SAPMALAR[s] and not any(olcu[o] for o in SAPMALAR[s])}
+        if esya_idleri is not None:
+            uyari += [f"yapi {koridor}: imza eşyası pakette yok, yok sayıldı ({i})" for i in imza if i not in esya_idleri]
+            imza = [i for i in imza if i in esya_idleri]
+        e[koridor] = {"sinif": sinif, "olcek": olcek, "sapma": sapma, "imza": imza}
+    if not hata:
+        neden = {"sinif": f"sınıf role uymuyor ({','.join(roller)})",
+                 "olcek": f"ölçek oran yönüne uymuyor (fiziksel {olcu['ad']}, büyü {olcu['ap']})"}
+        for anahtar in sorted(gereken - set(ek)):
+            hata.append(f"yapi.{anahtar}: {neden.get(anahtar, 'sapmanın metinde dayanağı yok')} "
+                        "(yanlışsa düzelt; doğruysa `ek`e gerekçesiyle yaz)")
+        for anahtar in sorted(set(ek) - gereken):
+            hata.append(f"ek yapi.{anahtar}: gereksiz (ölçüyle uyumlu ya da yapıda geçmiyor)")
+    return e, hata, uyari
+
+
+def yapi_oneri(koridorlar, roller, olcu):
+    """Etiketsiz hero için rolden ve oran yönünden kaba yapı (elle yazım biçiminde); pakette `gecici`."""
+    sinif = ROL_SINIF[roller[0] if roller else "fighter"]
+    return {k: f"{sinif} {'buyu' if olcu['ap'] > olcu['ad'] else 'fiz'}" for k in koridorlar}
+
+
 def iz(sinyal):
     return hashlib.sha1(json.dumps(sinyal, sort_keys=True).encode()).hexdigest()[:8]
 
@@ -77,7 +143,7 @@ def hero_oku(klasor, no):
 def coz(ham, sinyal):
     """Elle yazılan kayıt → (paket biçimi, hatalar). Kaynak gösterilen yetenekte sinyal yoksa hata (ya da `ek`)."""
     hata, e = [], {}
-    fazla = set(ham) - {"hasar", "kk", "ek", "iz", *DUZ, *KAYNAKLI}
+    fazla = set(ham) - {"hasar", "kk", "ek", "iz", "yapi", *DUZ, *KAYNAKLI}
     if fazla:
         hata.append(f"bilinmeyen alan {sorted(fazla)}")
     h = ham.get("hasar")
@@ -108,7 +174,7 @@ def coz(ham, sinyal):
             atif += [(f"kk.{t}", s) for t, k in tur.items() for s in k]
     if isinstance(h, list) and len(h) == 3 and h[2]:
         atif.append(("gercek", None))
-    ek = ham.get("ek", {})
+    ek = {k: v for k, v in ham.get("ek", {}).items() if not k.startswith("yapi.")}  # yapı gerekçeleri yapi_coz'da
     eksik = {f"{ad}:{slot}" if slot else ad for ad, slot in atif
              if not (ad in sinyal.get(slot, ()) if slot else any(ad in v for v in sinyal.values()))}
     for anahtar in sorted(eksik - set(ek)):
@@ -161,24 +227,27 @@ def _onda(agirlik):
     return taban
 
 
-def paket_etiketleri(herolar, klasor, elle=None):
-    """Her heroya `etiket` ve `gecici` ekler; (seviye, ileti) bulgularını döndürür (uret.py çağırır)."""
+def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None):
+    """Her heroya `etiket`, `yapi` ve `gecici` ekler; (seviye, ileti) bulgularını döndürür (uret.py çağırır)."""
     elle = oku() if elle is None else elle
     bulgu, onerilen, degisen = [], [], []
     idler = {h["id"] for h in herolar}
     for ad in sorted(set(elle) - idler):
         bulgu.append(("✗", f"etiket.json: pakette olmayan hero {ad}"))
     for h in herolar:
-        sinyal = sinyaller(hero_oku(klasor, h["no"]))
+        dosya = hero_oku(klasor, h["no"])
+        sinyal, olcu = sinyaller(dosya), yapi_olcusu(dosya)
         ham = elle.get(h["id"])
         if ham is None:
-            ham = oneri(h["roller"], sinyal)
+            ham = {**oneri(h["roller"], sinyal), "yapi": yapi_oneri(h["koridorlar"], h["roller"], olcu)}
             onerilen.append(h["id"])
         elif ham.get("iz") != iz(sinyal):
             degisen.append(h["id"])
         h["etiket"], hatalar = coz(ham, sinyal)
+        h["yapi"], yapi_hatalari, uyarilar = yapi_coz(ham, h["koridorlar"], h["roller"], olcu, esya_idleri)
         h["gecici"] = "iz" not in ham or ham["iz"] != iz(sinyal)
-        bulgu += [("✗", f"etiket {h['id']}: {x}") for x in hatalar] if h["id"] in elle else []
+        bulgu += [("✗", f"etiket {h['id']}: {x}") for x in hatalar + yapi_hatalari] if h["id"] in elle else []
+        bulgu += [("⚠", f"etiket {h['id']}: {x}") for x in uyarilar]
     for liste, neden in ((onerilen, "etiketsiz, sinyalden öneri"), (degisen, "yetenek sinyali değişti ya da mühürsüz")):
         if liste:
             bulgu.append(("⚠", f"geçici etiketli {len(liste)} hero ({neden}): {', '.join(liste)}"))
@@ -227,6 +296,9 @@ def ozet(klasor, adlar, en_cok):
         d = hero_oku(klasor, h["hero_id"])
         print(f"{ad} · {','.join(h['roles'])} · {','.join(h['lanes'])} · " +
               " ".join(f"{k}{h.get(a, '?')}" for k, a in (("hasar", "damage"), ("dayan", "survive"), ("destek", "utility"))))
+        olcu = yapi_olcusu(d)
+        print(f" yapı ölçüsü: fiziksel {olcu['ad']} · büyü {olcu['ap']} · " +
+              (" ".join(k for k, v in olcu.items() if v is True) or "—"))
         for slot, _, metin, bekleme in _metinler(d):
             parca = []
             for sinyal, ifade in {**SINYAL, **OZET_EK}.items():
@@ -255,8 +327,10 @@ def denetle(klasor, muhurlenecek=None):
         hatali += 1
     hedef = _sec(elle, muhurlenecek) if muhurlenecek else None
     for ad in sorted(set(elle) & set(herolar)):
-        sinyal = sinyaller(hero_oku(klasor, herolar[ad]["hero_id"]))
-        _, hatalar = coz(elle[ad], sinyal)
+        dosya = hero_oku(klasor, herolar[ad]["hero_id"])
+        sinyal = sinyaller(dosya)
+        hatalar = coz(elle[ad], sinyal)[1] + \
+            yapi_coz(elle[ad], herolar[ad]["lanes"], herolar[ad]["roles"], yapi_olcusu(dosya))[1]
         for x in hatalar:
             print(f"✗ {ad}: {x}")
         hatali += bool(hatalar)

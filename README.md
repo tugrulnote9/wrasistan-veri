@@ -1,6 +1,6 @@
 # wrasistan-veri
 
-WRAsistan uygulamasının veri paketi: Wild Rift heroları (yetenek etiketleriyle), eşyaları (alt eşya ağacıyla), rünleri ve koridor istatistiği. Paketi betik üretir ve denetler; üretimde yapay zekâ kullanılmaz (etiketler oturumda elle yazılır, betik yalnız denetler). Uygulama açılışta `paket/surum.json`'a bakar, yeniyse `paket/veri.json`'u indirir; şema ya da denetim tutmazsa elindeki son sağlam paketle sürer.
+WRAsistan uygulamasının veri paketi: Wild Rift heroları (yetenek ve yapı etiketleriyle), eşyaları (alt eşya ağacı ve etki etiketleriyle), rünleri (etki etiketleriyle) ve koridor istatistiği. Paketi betik üretir ve denetler; üretimde yapay zekâ kullanılmaz (etiketler oturumda elle yazılır, betik yalnız denetler). Uygulama açılışta `paket/surum.json`'a bakar, yeniyse `paket/veri.json`'u indirir; şema ya da denetim tutmazsa elindeki son sağlam paketle sürer.
 
 WRAsistan Riot Games tarafından onaylanmamıştır ve Riot Games'in ya da League of Legends: Wild Rift'in yapımında ya da yönetiminde yer almış kişilerin görüşlerini yansıtmaz. League of Legends: Wild Rift ve Riot Games, Riot Games, Inc.'in ticari markalarıdır.
 
@@ -10,7 +10,8 @@ WRAsistan Riot Games tarafından onaylanmamıştır ve Riot Games'in ya da Leagu
 python3 uret.py --indir          # kaynakları kaynak/ klasörüne indirir, paketi paket/ klasörüne yazar
 python3 uret.py                  # indirilmiş kaynaktan yeniden üretir
 python3 -m unittest -q           # testler (ağsız)
-python3 etiket.py ozet|metin|denetle|muhurle   # etiketleme (aşağıda "Etiketler")
+python3 etiket.py ozet|metin|denetle|muhurle   # hero etiketleri (aşağıda "Etiketler")
+python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağıda "Etkiler")
 ```
 
 Çıkış kodu: 0 paket yazıldı · 1 denetim ✗ (paket yazılmaz) · 2 kaynak okunamadı ya da biçimi değişti. İçerik aynıysa `paket/` dosyalarına dokunulmaz (`· değişmedi`); geçici ağ hatasında indirme yeniden denenir. ⚠ satırları paketi durdurmaz; okunur ve gerekirse `ceviri.json` ya da kaynak düzeltilir.
@@ -25,11 +26,12 @@ python3 etiket.py ozet|metin|denetle|muhurle   # etiketleme (aşağıda "Etiketl
 | Yetenek metinleri (etiket sinyali; metin pakete girmez) | Çin resmî sitesi (`hero/<no>.js`) |
 | Eşya: fiyat, kademe, özellikler, alt eşyalar, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
 | Rün listesi, yol ve yuva | League of Legends Wiki, `Template:WR rune path infobox/<yol>` |
+| Eşya ve rün etki metni (etki sinyali; metin pakete girmez) | League of Legends Wiki: eşya modülünün `effects` alanı, `Template:WR Rune data <ad>` |
 | Eşya ve rün resimleri | League of Legends Wiki (dosya adresi API'den doğrulanır) |
 | Türkçe eşya ve rün adları | Data Dragon `tr_TR` (son sürüm ve 14.24.1); bulunmayanlar `ceviri.json` |
 | Çapraz denetim (yalnız karşılaştırma, pakete girmez) | Nahilor/WRCalculator- (`items.json`, `runes.json`) |
 
-## Şema (sürüm 2)
+## Şema (sürüm 3)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -37,14 +39,16 @@ python3 etiket.py ozet|metin|denetle|muhurle   # etiketleme (aşağıda "Etiketl
 |---|---|
 | `sema` | şema sürümü; uygulama tanımadığı sürümü yüklemez |
 | `yama` | oyun yaması (Çin resmî listesi) |
-| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` (aşağıda), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti) |
-| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim` |
-| `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim` |
+| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti) |
+| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `gecici` |
+| `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici` |
 | `istatistik` | koridor → hero id → `[kazanma %, seçilme %, yasak %]` |
 
 `surum.json`: `sema`, `yama`, `uretim` (UTC), `sha256` ve `boyut` (`veri.json`'un baytları).
 
-Şema değişirse `sema` artar; uygulama yeni şemayı tanıyan sürüme geçene dek eski paketle sürer.
+Şema değişirse `sema` artar; uygulama yeni şemayı tanıyan sürüme geçene dek eski paketle sürer. Uygulama tanımadığı sınıf, ölçek, sapma ya da etki anahtarını görürse paketi reddeder: anahtar eklemek de `sema`'yı artırır.
+
+Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır grubunun iki yazımından sık olanı esas alınır; kademe 4 eşya tek parçalı tarifindeki eşyanın `donusur`'udur; botun kademesi tarifindeki bottan türer (Boots of Speed 1, ondan yapılan 2, onun yükseltmesi 3).
 
 ## Etiketler
 
@@ -71,8 +75,71 @@ Sıra: `etiket.py ozet` (etiketsiz heroların sinyali) → satır yazılır → 
 
 Yetenekler: `I` pasif, `1`–`4` yetenekler, `+` resmî listedeki fazladan kayıt (ikinci kullanım). Etiket yalnız kitten gelir; eşya ve rün etkisi sayılmaz.
 
+**Yapı** (`yapi`): heronun kendi build'inin temeli (rakip tehdit profili değil). Koridor başına bir kayıt, heronun bütün koridorları yazılır. Elle `"yapi":{"top":"duellocu fiz kilic isabet +trinity_force"}` → pakette `{"top":{"sinif":"duellocu","olcek":"fiz","sapma":["kilic","isabet"],"imza":["trinity_force"]}}`.
+
+| Parça | Değer | Sınama (ölçü) |
+|---|---|---|
+| sınıf | `nisanci` `suikastci` `duellocu` `dalici` `dev` `oncu` `gardiyan` `ani_buyucu` `savas_buyucusu` `topcu` `buyuleyici` `yakalayici` (Riot'un alt sınıfları; build'in biçimine göre seçilir: tank build'li yakalayıcı `oncu` ya da `gardiyan` yazılır) | heronun rollerinden biri sınıfa uymalı (etiket.py `SINIFLAR`) |
+| ölçek | `fiz` `buyu` `karma` (build'in hasar özelliği; `karma` yalnız iki yönü birlikte alan build) | yetenek metnindeki oran toplamlarının yönü (`%攻击力`, `%法术强度`) |
+| sapma (0–3) | `mana` (gözyaşı ve mana eşyası ister) `hiz` (yetenek hızı) `isabet` (isabet etkileri) `kilic` (Büyü Kılıcı) `can` (canla ölçeklenir) `calma` (can çalma) `takim` (müttefik iyileştirme ve kalkan gücü) | `mana`: mana kullanır · `isabet`, `kilic`: metinde temel saldırı · `can`: kendi can oranı · `calma`: iyileşme sinyali · `takim`: iyileşme ya da kalkan sinyali · `hiz`: ölçüsüz |
+| imza (0–2) | `+eşya_id`; build'in başına sabitlenir. Yalnız türetilen build bilinen çekirdekten saptığında yazılır | id pakette yoksa ⚠ ve yok sayılır |
+
+Ölçüye uymayan sınıf, ölçek ya da sapma ✗ verir; doğruysa `ek`e `yapi.sinif`, `yapi.olcek` ya da `yapi.<sapma>` anahtarıyla gerekçesi yazılır. `etiket.py ozet <hero>` ölçüyü gösterir. Kritik, temel saldırı bağımlılığı, ani ve sürekli hasar, dayanıklılık ve menzil yapıda yinelenmez: `etiket`ten okunur. Etiketsiz heronun yapısı ilk rolünden ve oran yönünden önerilir (`gecici`).
+
+## Etkiler
+
+Eşya ve rünlerin sayılara sığmayan etkisi (`etki.json`; kayıt başına bir satır, `esya` ve `run` bölümleri). Kalıp heroyla aynı: sinyal olgudur (betik wiki etki metninde, eşyada ayrıca özellik ve sınır grubunda arar), etiket yargıdır (elle), betik sınar ve mühürler. Kapsam: tamamlanmış eşyalar (kademe ≥ 3), botlar ve bütün rünler; ara parçanın etkisi boştur. Dönüşen eşyanın tabanı (Yaklaşan Kış) dönüştüğü eşyanın metniyle birlikte sınanır: build'e taban alınır.
+
+Sıra: `etki.py ozet` (etiketsizlerin sinyali ve sade metni) → satır yazılır → `etki.py denetle` → `etki.py muhurle`. Sinyali olmayan anahtar ✗ verir; doğruysa `ek`e gerekçesiyle yazılır (`{"hiz":2,"yakma":1,"ek":{"yakma":"…"}}`). Etkisiz kayıt boş yazılır (`{}`): etiketsizden ayrılır. İz yalnız sinyal kümesi değişince değişir; izi tutmayan ya da etiketsiz kayıt pakette `gecici` olur, etiketsizin etkisi sinyalden önerilir (güç 2).
+
+Güç: 1 yan etki · 2 belirgin ama koşullu ya da kısmi · 3 kaydın kimliği. Kayıt başına en çok 3 anahtar (en belirginler). Özelliğin (`ozellik`) zaten söylediği yinelenmez: düz delme, can çalma yüzdesi, metanet sayıdan okunur.
+
+| Eşya anahtarı | Anlam |
+|---|---|
+| `yara` | iyileşme kesme (Ağır Yara) |
+| `kalkan_kir` | rakibin kalkanını küçültür |
+| `buyu_kalkani` | gelen ilk yeteneği engeller |
+| `durgunluk` | kullanınca hedef alınamaz olur |
+| `arin` | kitle kontrolünü siler (kendinden ya da müttefikten) |
+| `dirilis` | ölünce diriltir |
+| `can_simidi` | can azalınca kalkan ya da iyileşme; ani hasarı zamana yayma (her hasar türüne) |
+| `buyu_emer` | yalnız büyü hasarını emen kalkan ya da ek direnç |
+| `kritik_kes` | kritik hasarını azaltır |
+| `saldiri_kes` | rakibin temel saldırısını zayıflatır (saldırı hızı ya da saldırı hasarı) |
+| `diken` | vurana hasar yansıtır |
+| `zirh_del` `direnc_del` | yüzdelik delme ya da direnç kırma (dayanıklı rakibe; takımın hasarını büyüten kırma dahil) |
+| `can_yuzde` | hedefin canının yüzdesi kadar hasar |
+| `yavaslat` | rakibi yavaşlatır |
+| `kilic` | Büyü Kılıcı: yetenekten sonraki temel saldırıyı güçlendirir |
+| `isabet` | isabet etkisi (her temel saldırıda ek hasar ya da etki) |
+| `kritik_guc` | kritik vuruşu güçlendirir |
+| `ani_vurus` | tek seferde ek hasar, bitirme |
+| `yakma` | sürekli hasar: yanma ya da dövüş uzadıkça artan hasar |
+| `durtme` | uzaktan yıpratmayı güçlendirir (menzil, uzak atışa ek hasar) |
+| `mana_guc` | mana verir ya da manayla güçlenir |
+| `can_guc` | kendi canıyla ölçeklenen hasar ya da güç |
+| `calma` | özellik dışı can kazanımı (vuruşta iyileşme, yutma) |
+| `hiz` | özellik dışı yetenek hızı (ulti hızı, bekleme kısaltma) |
+| `takim` | müttefiki iyileştirir, korur ya da güçlendirir |
+| `atilma` | hedefe ulaşma: atılma ya da belirgin hız patlaması |
+| `saglam` | savunma pasifi: ek direnç, kalkan ya da yenilenme |
+| `kontrol` | kendi kitle kontrolüyle tetiklenir |
+
+| Rün anahtarı | Anlam |
+|---|---|
+| `ani` `surekli` `saldiri` `durtme` | ani hasar · uzayan dövüş · temel saldırı · uzaktan yıpratma oyununu güçlendirir |
+| `hasar` | oyun biçiminden bağımsız hasar |
+| `dayanik` | dayanıklılık verir |
+| `takim` | müttefiki korur, iyileştirir ya da görüş sağlar |
+| `hareket` `mana` `hiz` `calma` | hareket hızı · mana · yetenek hızı · can kazanımı |
+| `kontrol` | kendi kitle kontrolüyle tetiklenir |
+| `atilma` | atılma, ışınlanma ya da görünmezlikle tetiklenir |
+| `ani_karsi` `durtme_karsi` `kk_karsi` | ani hasara · uzaktan yıpratmaya · kitle kontrolüne karşı |
+
+Anahtar listelerinin tek yeri burasıdır (betikte `etki.py` `ESYA` ve `RUN`); uygulamadaki karşılığı `Etki.kt`.
+
 ## Denetim
 
-✗ (paketi durdurur): hero < 130, eşya < 100, rün < 45; yinelenen id ya da eşya adı; tanınmayan koridor ya da rol; unvanı olmayan hero; fiyatı olmayan eşya; tarifte bilinmeyen alt eşya; tarif döngüsü; tanınmayan ya da sayı olmayan özellik; 5'ten az bot; boş rün yuvası; 10'dan az anahtar rün; `etiket.json`'da biçim hatası, sinyalsiz kaynak ya da pakette olmayan hero.
+✗ (paketi durdurur): hero < 130, eşya < 100, rün < 45; yinelenen id ya da eşya adı; tanınmayan koridor ya da rol; unvanı olmayan hero; fiyatı olmayan eşya; tarifte bilinmeyen alt eşya; tarif döngüsü; tanınmayan ya da sayı olmayan özellik; 5'ten az bot; boş rün yuvası; 10'dan az anahtar rün; dönüştüğü eşyası pakette olmayan ya da tabanı olmayan kademe 4 eşya; `etiket.json`'da biçim hatası, sinyalsiz kaynak, ölçüye uymayan gerekçesiz yapı ya da pakette olmayan hero; `etki.json`'da bilinmeyen anahtar, sinyalsiz etki ya da pakette olmayan (kapsam dışı) kayıt.
 
-⚠ (okunur; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar.
+⚠ (okunur; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası.

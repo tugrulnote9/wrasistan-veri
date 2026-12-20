@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import etiket
+import etki
 import lua
 import uret
 
@@ -45,18 +46,43 @@ ESYA_LUA = """return {
     ["Boots"] = { ["id"] = 5, ["tier"] = 1, ["type"] = {"Boots"}, ["menu"] = {}, ["stats"] = { ["msflat"] = 25 }, ["buy"] = 300 },
     ["Aram Only"] = { ["id"] = 6, ["modes"] = { ["classic_5v5"] = false }, ["buy"] = 100 },
     ["Warding Totem"] = { ["type"] = {"Trinket"}, ["buy"] = 0 },
+    ["Mortal Reminder"] = { ["id"] = 7, ["tier"] = 3, ["itemlimit"] = "Anti-armor", ["menu"] = { ["physical"] = true },
+        ["stats"] = { ["ad"] = 35, ["armpen"] = 30 }, ["recipe"] = {"Long Sword"}, ["buy"] = 3000,
+        ["effects"] = { ["pass"] = { ["description"] = "Inflicts 50% {{WRtip|Grievous Wounds}} for 3 seconds." } } },
+    ["Serylda"] = { ["id"] = 8, ["tier"] = 3, ["itemlimit"] = "Anti-armor", ["menu"] = { ["physical"] = true },
+        ["stats"] = { ["ad"] = 40 }, ["recipe"] = {"Long Sword"}, ["buy"] = 3100, ["effects"] = { ["pass"] = "=>Mortal Reminder" } },
+    ["Terminus"] = { ["id"] = 9, ["tier"] = 3, ["itemlimit"] = "Anti-Armor", ["menu"] = { ["physical"] = true },
+        ["stats"] = { ["ad"] = 35 }, ["recipe"] = {"Long Sword"}, ["buy"] = 3000 },
+    ["Winter"] = { ["id"] = 10, ["tier"] = 3, ["type"] = {"Upgraded"}, ["menu"] = { ["defense"] = true },
+        ["stats"] = { ["mana"] = 500 }, ["recipe"] = {"Tear"}, ["buy"] = 2600,
+        ["effects"] = { ["pass"] = { ["description"] = "Transforms into {{WRi|Fimbul}}." } } },
+    ["Fimbul"] = { ["id"] = 11, ["tier"] = 4, ["menu"] = "=>Winter", ["stats"] = { ["mana"] = 1200 }, ["recipe"] = {"Winter"},
+        ["buy"] = "=>Winter", ["effects"] = { ["pass"] = { ["description"] = "When you {{WRtip|Immobilize}} an enemy,",
+            ["description2"] = "gain a {{WRtip|shield}} for {{as|120 (+ {{fd|4.5}}% ''''maximum'''' mana)}}." } } },
+    ["Greaves"] = { ["id"] = 12, ["tier"] = 1, ["type"] = {"Boots"}, ["menu"] = {}, ["stats"] = { ["msflat"] = 45 },
+        ["recipe"] = {"Boots", "Long Sword"}, ["buy"] = 1000 },
 }"""
 
 
 AHRI_YETENEK = [
     {"name": "p", "description": "可回复40生命值", "detail": [], "cdtime": "0"},
-    {"name": "q", "description": "造成魔法伤害，返程造成真实伤害", "detail": ["一级", "造成145真实伤害"], "cdtime": "7"},
+    {"name": "q", "description": "造成魔法伤害，返程造成真实伤害", "detail": ["一级", "造成145真实伤害（145+60%法术强度）"], "cdtime": "7"},
     {"name": "w", "description": "提升移动速度", "detail": [], "cdtime": "8"},
     {"name": "e", "description": "造成魔法伤害并施加魅惑，持续2秒", "detail": [], "cdtime": "12"},
     {"name": "r", "description": "向前突进", "detail": [], "cdtime": "75"},
 ]
 AHRI_ETIKET = {"hasar": [0, 8, 2], "ani": 3, "surekli": 1, "saldiri": 0, "kritik": 0, "dayanik": 0, "menzil": 1,
-               "durtme": 1, "iyilesme": "1:I", "hareket": "2:24", "kk": "2 buyule:3"}
+               "durtme": 1, "iyilesme": "1:I", "hareket": "2:24", "kk": "2 buyule:3", "yapi": {"mid": "ani_buyucu buyu"}}
+AHRI_DOSYA = {"hero": {"mp": "4180000", "mpperlevel": "250000"}, "spells": AHRI_YETENEK}
+BOS_ETKI = {"esya": {}, "run": {}}
+RUN_METNI = """{{{{{1<noinclude>|WR Rune data</noinclude>}}}|%s|{{{2|}}}
+|path         = Keystone
+|description  = {{sbc|Passive:}} Applying 3 stacks to a target within 3 seconds will consume them
+to strike lightning that deals {{pp|60 to 210 for 15}} {{WRtip|Adaptive damage}}.
+|description2 = Also grants {{adaptive|wr=true|4}}.
+|cooldown     = 20
+|wr           = true
+}}"""
 
 
 def kaynak_yaz(klasor, esya=ESYA_LUA, hero_ek=()):
@@ -72,11 +98,14 @@ def kaynak_yaz(klasor, esya=ESYA_LUA, hero_ek=()):
         {"id": "Ahri", "win_rate_percent": "51.5", "appear_rate_percent": "3", "forbid_rate_percent": "1.25"}]}}}))
     (k / "esya.lua").write_text(esya)
     (k / "hero").mkdir()
-    (k / "hero" / "10038.json").write_text(json.dumps({"spells": AHRI_YETENEK}))
+    (k / "hero" / "10038.json").write_text(json.dumps(AHRI_DOSYA))
+    (k / "run").mkdir()
     for yol in uret.YOLLAR:
         satirlar = ("|slot1 = Electrocute,Aery" if yol == "Keystone" else
                     f"|name1 = a\n|slot1 = {yol} Bir\n|slot2 = {yol} İki\n|slot3 = Legend: {yol}")
         (k / f"run-{yol}.txt").write_text(satirlar)
+        for ad in (["Electrocute", "Aery"] if yol == "Keystone" else [f"{yol} Bir", f"{yol} İki", f"Legend: {yol}"]):
+            (k / "run" / f"{uret.kimlik(ad)}.txt").write_text(RUN_METNI % ad if ad == "Electrocute" else "|description = x\n}}")
     (k / "capraz-esya.json").write_text(json.dumps({"items": [{"name": "Long Sword"}, {"name": "Stasis Enchant"}, {"name": "Yeni Eşya"}]}))
     (k / "capraz-run.json").write_text(json.dumps({"runes": [{"name": "Electrocute"}]}))
     (k / "dd-surumler.txt").write_text("16.1\n14.24.1\n")
@@ -101,15 +130,16 @@ class UretTesti(unittest.TestCase):
     def tearDown(self):
         self.gecici.cleanup()
 
-    def uret(self, etiketler=None):
-        return uret.uret(self.klasor, resim_bul=sahte_resim, etiketler=etiketler or {})
+    def uret(self, etiketler=None, etkiler=None):
+        return uret.uret(self.klasor, resim_bul=sahte_resim, etiketler=etiketler or {}, etkiler=etkiler or BOS_ETKI)
 
     def test_tablolar(self):
         p, _ = self.uret()
         self.assertEqual([h["id"] for h in p["herolar"]], ["Ahri"])
         self.assertEqual(p["herolar"][0]["resim"], "https://x/a.png")
         e = {x["id"]: x for x in p["esyalar"]}
-        self.assertEqual(sorted(e), ["boots", "long_sword", "manamune", "muramana", "tear"])
+        self.assertEqual(sorted(e), ["boots", "fimbul", "greaves", "long_sword", "manamune", "mortal_reminder", "muramana",
+                                     "serylda", "tear", "terminus", "winter"])
         self.assertEqual(e["long_sword"]["ad"], "Uzun Kılıç")  # yeni ddragon sürümü önce gelir
         self.assertEqual(e["manamune"]["tarif"], ["tear", "long_sword"])
         self.assertEqual(e["manamune"]["donusur"], "muramana")
@@ -150,11 +180,11 @@ class UretTesti(unittest.TestCase):
     def test_main_paketi_yazar_ya_da_durur(self):
         cikis = Path(self.gecici.name) / "paket"
         with mock.patch.object(uret, "resim_adresleri", sahte_resim), mock.patch("builtins.print"), \
-                mock.patch.object(etiket, "oku", return_value={}):
+                mock.patch.object(etiket, "oku", return_value={}), mock.patch.object(etki, "oku", return_value=BOS_ETKI):
             self.assertEqual(uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)]), 1)
             self.assertFalse(cikis.exists())  # denetim ✗ → paket yazılmaz
         with mock.patch.object(uret, "resim_adresleri", sahte_resim), mock.patch("builtins.print") as yazdir, \
-                mock.patch.object(etiket, "oku", return_value={}):
+                mock.patch.object(etiket, "oku", return_value={}), mock.patch.object(etki, "oku", return_value=BOS_ETKI):
             with mock.patch.object(uret, "denetle", return_value=[("⚠", "uyarı")]):
                 self.assertEqual(uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)]), 0)
                 self.assertNotIn("değişmedi", yazdir.call_args.args[0])
@@ -174,7 +204,7 @@ class UretTesti(unittest.TestCase):
         paket, surum = json.loads(metin), json.loads((cikis / "surum.json").read_text())
         self.assertEqual((paket["sema"], surum["yama"], surum["boyut"]), (uret.SEMA, "7.3", len(metin.encode())))
         kayitlar = [s for s in metin.splitlines() if s.startswith('  {"id"')]
-        self.assertEqual(len(kayitlar), 1 + 5 + 14)  # kayıt başına bir satır (git farkı okunur)
+        self.assertEqual(len(kayitlar), 1 + 11 + 14)  # kayıt başına bir satır (git farkı okunur)
 
     def test_etiketsiz_hero_gecici_oneri_alir(self):
         p, b = self.uret()
@@ -182,17 +212,18 @@ class UretTesti(unittest.TestCase):
         self.assertTrue(h["gecici"])
         self.assertEqual(h["etiket"]["hasar"], [0, 7, 3])  # büyücü: 2 büyü, 1 gerçek yetenek
         self.assertEqual((h["etiket"]["kk"], h["etiket"]["hareket"]), ({"s": 2, "tur": {"buyule": "3"}}, {"s": 1, "k": "4"}))
+        self.assertEqual(h["yapi"], {"mid": {"sinif": "ani_buyucu", "olcek": "buyu", "sapma": [], "imza": []}})
         self.assertIn("geçici etiketli 1 hero (etiketsiz, sinyalden öneri): Ahri", " | ".join(i for _, i in b))
 
     def test_muhurlu_etiket_kesin_degisince_gecici(self):
-        sinyal = etiket.sinyaller({"spells": AHRI_YETENEK})
+        sinyal = etiket.sinyaller(AHRI_DOSYA)
         elle = {"Ahri": dict(AHRI_ETIKET, hareket="1:4", iz=etiket.iz(sinyal))}
         p, b = self.uret(elle)
         self.assertFalse(p["herolar"][0]["gecici"])
         self.assertEqual(p["herolar"][0]["etiket"]["iyilesme"], {"s": 1, "k": "I"})
         self.assertNotIn("geçici etiketli", " | ".join(i for _, i in b))
-        (self.klasor / "hero" / "10038.json").write_text(json.dumps({"spells": AHRI_YETENEK[:4] + [
-            dict(AHRI_YETENEK[4], description="向前突进并使其眩晕")]}))
+        (self.klasor / "hero" / "10038.json").write_text(json.dumps(dict(AHRI_DOSYA, spells=AHRI_YETENEK[:4] + [
+            dict(AHRI_YETENEK[4], description="向前突进并使其眩晕")])))
         p, b = self.uret(elle)
         self.assertTrue(p["herolar"][0]["gecici"])  # yeni sersemletme: etiket durur, işaret düşer
         self.assertIn("yetenek sinyali değişti ya da mühürsüz): Ahri", " | ".join(i for _, i in b))
@@ -202,6 +233,41 @@ class UretTesti(unittest.TestCase):
         hatalar = " | ".join(i for s, i in b if s == "✗")
         self.assertIn("etiket Ahri: kalkan:2: resmî metinde sinyal yok", hatalar)
         self.assertIn("etiket.json: pakette olmayan hero Yok", hatalar)
+        _, b = self.uret({"Ahri": dict(AHRI_ETIKET, hareket="1:4", yapi={"mid": "nisanci buyu +tear +yok"})})
+        self.assertIn("✗ etiket Ahri: yapi.sinif: sınıf role uymuyor (mage)", " | ".join(f"{s} {i}" for s, i in b))
+        self.assertIn("⚠ etiket Ahri: yapi mid: imza eşyası pakette yok, yok sayıldı (yok)", " | ".join(f"{s} {i}" for s, i in b))
+
+    def test_veri_kusurlari_kuralla_giderilir(self):
+        p, _ = self.uret()
+        e = {x["id"]: x for x in p["esyalar"]}
+        self.assertEqual(e["terminus"]["sinir"], ["Anti-armor"])  # iki yazımdan sık olanı
+        self.assertEqual((e["winter"]["donusur"], e["manamune"]["donusur"]), ("fimbul", "muramana"))  # kademe 4'ün tabanı
+        self.assertEqual((e["boots"]["kademe"], e["greaves"]["kademe"]), (1, 2))  # bot kademesi tariften
+        p["esyalar"].append(dict(e["fimbul"], id="yetim", ad_en="Yetim", tarif=["tear", "long_sword"]))
+        e["winter"]["donusur"] = "kayip"
+        metin = " | ".join(i for _, i in uret.denetle(p, {"heroList": {}}, {"items": []}, {"runes": []}, set(), set()))
+        self.assertIn("eşya Yetim: kademe 4 ama tabanı yok", metin)
+        self.assertIn("eşya Winter: dönüştüğü eşya yok (kayip)", metin)
+
+    def test_sema_3_etki_ve_gecici(self):
+        p, b = self.uret()
+        e, r = {x["id"]: x for x in p["esyalar"]}, {x["id"]: x for x in p["runler"]}
+        self.assertEqual(p["sema"], 3)
+        self.assertEqual((e["mortal_reminder"]["etki"], e["mortal_reminder"]["gecici"]), ({"yara": 2, "zirh_del": 2}, True))
+        self.assertEqual((e["long_sword"]["etki"], e["long_sword"]["gecici"]), ({}, False))  # ara parça etiketlenmez
+        self.assertEqual(e["serylda"]["etki"], {"yara": 2})  # etkisi başka eşyadan (=>)
+        self.assertEqual(e["winter"]["etki"], {"kontrol": 2, "mana_guc": 2, "saglam": 2})  # dönüştüğünün metniyle
+        self.assertEqual(r["electrocute"]["etki"], {"ani": 2, "hasar": 2})
+        self.assertIn("geçici etkili 9 esya (etiketsiz, sinyalden öneri)", " | ".join(i for _, i in b))
+        muhurlu = {"esya": {"mortal_reminder": {"yara": 3, "iz": etiket.iz(["yara", "zirh_del"])}}, "run": {}}
+        p, b = self.uret(etkiler=muhurlu)
+        e = {x["id"]: x for x in p["esyalar"]}
+        self.assertEqual((e["mortal_reminder"]["etki"], e["mortal_reminder"]["gecici"]), ({"yara": 3}, False))
+        _, b = self.uret(etkiler={"esya": {"long_sword": {}, "terminus": {"yara": 2}}, "run": {"yok": {}}})
+        hatalar = " | ".join(i for s, i in b if s == "✗")
+        self.assertIn("etki.json esya: pakette olmayan ya da kapsam dışı long_sword", hatalar)
+        self.assertIn("etki terminus: yara: metinde sinyali yok", hatalar)
+        self.assertIn("etki.json run: pakette olmayan ya da kapsam dışı yok", hatalar)
 
     def test_kimlik(self):
         self.assertEqual(uret.kimlik("Legend: Alacrity"), "legend_alacrity")

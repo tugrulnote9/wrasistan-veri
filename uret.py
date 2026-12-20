@@ -18,14 +18,16 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
 import etiket
+import etki
 import lua
 
-SEMA = 2
+SEMA = 3
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"
@@ -93,6 +95,13 @@ def indir(klasor):
     with ThreadPoolExecutor(4) as havuz:
         for no, veri in zip(nolar, havuz.map(lambda no: getir(f"{CIN}/hero/{no}.js"), nolar)):
             (klasor / "hero" / f"{no}.json").write_bytes(veri)
+    # Rün metinleri: etki sinyalinin kaynağı (K-10). Rün adı yol şablonlarından gelir.
+    adlar = [x["ad_en"] for x in esya_run(klasor, {}, {})[2]]
+    (klasor / "run").mkdir(exist_ok=True)
+    with ThreadPoolExecutor(4) as havuz:
+        adres = [f"{WIKI}/Template:WR_Rune_data_{urllib.parse.quote(a.replace(' ', '_'))}?action=raw" for a in adlar]
+        for ad, veri in zip(adlar, havuz.map(getir, adres)):
+            (klasor / "run" / f"{kimlik(ad)}.txt").write_bytes(veri)
 
 
 def resim_adresleri(dosya_adlari):
@@ -189,7 +198,30 @@ def esyalar(tablo, tr):
             "donusur": kimlik(tur[2:]) if isinstance(tur, str) and tur.startswith("=>") else None,
             "resim": f"{ad} WR item.png".replace(" ", "_"),
         })
+    _duzelt(sonuc)
     return sorted(sonuc, key=lambda x: x["id"])
+
+
+def _duzelt(esyalar):
+    """Wiki verisinin bilinen kusurlarını kuralla giderir (elle liste yok: yeni kayıtta da çalışır)."""
+    # Sınır grubu iki yazımla gelebiliyor ("Anti-magic Resist", "Anti-magic resist"): en sık yazım esas alınır.
+    yazimlar = Counter(s for x in esyalar for s in x["sinir"])
+    esas = {}
+    for yazim, _ in sorted(yazimlar.items(), key=lambda p: (-p[1], p[0])):
+        esas.setdefault(yazim.lower(), yazim)
+    kayit = {x["id"]: x for x in esyalar}
+    for x in esyalar:
+        x["sinir"] = [esas[s.lower()] for s in x["sinir"]]
+        # Kademe 4 eşya tek parçalı tarifindeki eşyanın dönüşmüş hâlidir; wiki bunu her tabanda yazmıyor.
+        if x["kademe"] == 4 and len(x["tarif"]) == 1 and x["tarif"][0] in kayit:
+            kayit[x["tarif"][0]]["donusur"] = kayit[x["tarif"][0]]["donusur"] or x["id"]
+
+    def bot_kademesi(x, yol=()):  # wiki bazı botların kademesini eksik yazıyor: kademe tarifteki bottan türer
+        alt = [kayit[t] for t in x["tarif"] if t in kayit and kayit[t]["bot"] and t not in yol]
+        return 1 + max((bot_kademesi(a, yol + (x["id"],)) for a in alt), default=0)
+    for x in esyalar:
+        if x["bot"]:
+            x["kademe"] = bot_kademesi(x)
 
 
 def runler(sablonlar, tr):
@@ -239,6 +271,8 @@ def denetle(p, cin, capraz_esya, capraz_run, tr_esya, tr_run):
 
     esya_id = {x["id"] for x in e}
     for x in e:
+        kural(x["donusur"] is None or x["donusur"] in esya_id, f"eşya {x['ad_en']}: dönüştüğü eşya yok ({x['donusur']})")
+        kural(x["kademe"] != 4 or any(y["donusur"] == x["id"] for y in e), f"eşya {x['ad_en']}: kademe 4 ama tabanı yok")
         kural(x["fiyat"] > 0, f"eşya {x['ad_en']}: fiyat {x['fiyat']}")
         eksik = [t for t in x["tarif"] if t not in esya_id]
         kural(not eksik, f"eşya {x['ad_en']}: tarifte bilinmeyen {eksik}")
@@ -320,14 +354,19 @@ def json_yaz(paket):
     return "\n".join(satirlar + ["}"]) + "\n"
 
 
-def uret(klasor, resim_bul=resim_adresleri, etiketler=None):
+def esya_run(klasor, tr_esya, tr_run):
+    """(wiki eşya tablosu, eşyalar, rünler); etki.py aynı kayıtları paketi üretmeden okur."""
+    sablonlar = {y: (klasor / f"run-{y}.txt").read_text(encoding="utf-8") for y in YOLLAR}
+    tablo = lua.oku((klasor / "esya.lua").read_text(encoding="utf-8"))
+    return tablo, esyalar(tablo, tr_esya), runler(sablonlar, tr_run)
+
+
+def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
     def j(ad):
         return json.loads((klasor / ad).read_text(encoding="utf-8"))
     cin = j("cin.json")
     tr_esya, tr_run = turkce_adlar(klasor)
-    sablonlar = {y: (klasor / f"run-{y}.txt").read_text(encoding="utf-8") for y in YOLLAR}
-    e = esyalar(lua.oku((klasor / "esya.lua").read_text(encoding="utf-8")), tr_esya)
-    r = runler(sablonlar, tr_run)
+    tablo, e, r = esya_run(klasor, tr_esya, tr_run)
     adres = resim_bul([x["resim"] for x in e + r])
     for x in e + r:
         x["resim"] = adres.get(x["resim"], x["resim"])
@@ -337,7 +376,8 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None):
         "istatistik": istatistik(j("istatistik.json")),
     }
     bulgular = denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
-    return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler)
+    bulgular += etki.paket_etkileri(e, r, etki.metinleri_oku(klasor, tablo, e, r), etkiler)
+    return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e})
 
 
 def _surum_ozutu(dosya):
