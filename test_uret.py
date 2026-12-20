@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import etiket
 import lua
 import uret
 
@@ -47,6 +48,17 @@ ESYA_LUA = """return {
 }"""
 
 
+AHRI_YETENEK = [
+    {"name": "p", "description": "可回复40生命值", "detail": [], "cdtime": "0"},
+    {"name": "q", "description": "造成魔法伤害，返程造成真实伤害", "detail": ["一级", "造成145真实伤害"], "cdtime": "7"},
+    {"name": "w", "description": "提升移动速度", "detail": [], "cdtime": "8"},
+    {"name": "e", "description": "造成魔法伤害并施加魅惑，持续2秒", "detail": [], "cdtime": "12"},
+    {"name": "r", "description": "向前突进", "detail": [], "cdtime": "75"},
+]
+AHRI_ETIKET = {"hasar": [0, 8, 2], "ani": 3, "surekli": 1, "saldiri": 0, "kritik": 0, "dayanik": 0, "menzil": 1,
+               "durtme": 1, "iyilesme": "1:I", "hareket": "2:24", "kk": "2 buyule:3"}
+
+
 def kaynak_yaz(klasor, esya=ESYA_LUA, hero_ek=()):
     k = Path(klasor)
     herolar = [{"id": "Ahri", "name": "Ahri", "title": "Dokuz Kuyruklu Tilki", "hero_id": 10038, "is_wr": True,
@@ -59,6 +71,8 @@ def kaynak_yaz(klasor, esya=ESYA_LUA, hero_ek=()):
     (k / "istatistik.json").write_text(json.dumps({"data": {"all": {"mid": [
         {"id": "Ahri", "win_rate_percent": "51.5", "appear_rate_percent": "3", "forbid_rate_percent": "1.25"}]}}}))
     (k / "esya.lua").write_text(esya)
+    (k / "hero").mkdir()
+    (k / "hero" / "10038.json").write_text(json.dumps({"spells": AHRI_YETENEK}))
     for yol in uret.YOLLAR:
         satirlar = ("|slot1 = Electrocute,Aery" if yol == "Keystone" else
                     f"|name1 = a\n|slot1 = {yol} Bir\n|slot2 = {yol} İki\n|slot3 = Legend: {yol}")
@@ -87,8 +101,8 @@ class UretTesti(unittest.TestCase):
     def tearDown(self):
         self.gecici.cleanup()
 
-    def uret(self):
-        return uret.uret(self.klasor, resim_bul=sahte_resim)
+    def uret(self, etiketler=None):
+        return uret.uret(self.klasor, resim_bul=sahte_resim, etiketler=etiketler or {})
 
     def test_tablolar(self):
         p, _ = self.uret()
@@ -135,18 +149,59 @@ class UretTesti(unittest.TestCase):
 
     def test_main_paketi_yazar_ya_da_durur(self):
         cikis = Path(self.gecici.name) / "paket"
-        with mock.patch.object(uret, "resim_adresleri", sahte_resim), mock.patch("builtins.print"):
+        with mock.patch.object(uret, "resim_adresleri", sahte_resim), mock.patch("builtins.print"), \
+                mock.patch.object(etiket, "oku", return_value={}):
             self.assertEqual(uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)]), 1)
             self.assertFalse(cikis.exists())  # denetim ✗ → paket yazılmaz
+        with mock.patch.object(uret, "resim_adresleri", sahte_resim), mock.patch("builtins.print") as yazdir, \
+                mock.patch.object(etiket, "oku", return_value={}):
             with mock.patch.object(uret, "denetle", return_value=[("⚠", "uyarı")]):
                 self.assertEqual(uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)]), 0)
+                self.assertNotIn("değişmedi", yazdir.call_args.args[0])
+                (cikis / "surum.json").write_text((cikis / "surum.json").read_text().replace("T", "T "))
+                elle = (cikis / "surum.json").read_text()
+                self.assertEqual(uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)]), 0)
+                self.assertIn("· değişmedi", yazdir.call_args.args[0])  # içerik aynı: sürüm dosyasına dokunulmaz
+                self.assertEqual((cikis / "surum.json").read_text(), elle)
+                (cikis / "surum.json").write_text(elle.replace("T ", "T"))
+                for bozuk in ("{bozuk", "[]", elle.replace('"sha256": "', '"sha256": "0')):
+                    (cikis / "surum.json").write_text(bozuk)  # veriyle tutmayan sürüm dosyası yeniden yazılır
+                    self.assertEqual(uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)]), 0)
+                    self.assertNotIn("değişmedi", yazdir.call_args.args[0])
             (self.klasor / "esya.lua").write_text("return { bozuk")
             self.assertEqual(uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)]), 2)
         metin = (cikis / "veri.json").read_text()
         paket, surum = json.loads(metin), json.loads((cikis / "surum.json").read_text())
-        self.assertEqual((paket["sema"], surum["yama"], surum["boyut"]), (1, "7.3", len(metin.encode())))
+        self.assertEqual((paket["sema"], surum["yama"], surum["boyut"]), (uret.SEMA, "7.3", len(metin.encode())))
         kayitlar = [s for s in metin.splitlines() if s.startswith('  {"id"')]
         self.assertEqual(len(kayitlar), 1 + 5 + 14)  # kayıt başına bir satır (git farkı okunur)
+
+    def test_etiketsiz_hero_gecici_oneri_alir(self):
+        p, b = self.uret()
+        h = p["herolar"][0]
+        self.assertTrue(h["gecici"])
+        self.assertEqual(h["etiket"]["hasar"], [0, 7, 3])  # büyücü: 2 büyü, 1 gerçek yetenek
+        self.assertEqual((h["etiket"]["kk"], h["etiket"]["hareket"]), ({"s": 2, "tur": {"buyule": "3"}}, {"s": 1, "k": "4"}))
+        self.assertIn("geçici etiketli 1 hero (etiketsiz, sinyalden öneri): Ahri", " | ".join(i for _, i in b))
+
+    def test_muhurlu_etiket_kesin_degisince_gecici(self):
+        sinyal = etiket.sinyaller({"spells": AHRI_YETENEK})
+        elle = {"Ahri": dict(AHRI_ETIKET, hareket="1:4", iz=etiket.iz(sinyal))}
+        p, b = self.uret(elle)
+        self.assertFalse(p["herolar"][0]["gecici"])
+        self.assertEqual(p["herolar"][0]["etiket"]["iyilesme"], {"s": 1, "k": "I"})
+        self.assertNotIn("geçici etiketli", " | ".join(i for _, i in b))
+        (self.klasor / "hero" / "10038.json").write_text(json.dumps({"spells": AHRI_YETENEK[:4] + [
+            dict(AHRI_YETENEK[4], description="向前突进并使其眩晕")]}))
+        p, b = self.uret(elle)
+        self.assertTrue(p["herolar"][0]["gecici"])  # yeni sersemletme: etiket durur, işaret düşer
+        self.assertIn("yetenek sinyali değişti ya da mühürsüz): Ahri", " | ".join(i for _, i in b))
+
+    def test_hatali_ya_da_yabanci_etiket_paketi_durdurur(self):
+        _, b = self.uret({"Ahri": dict(AHRI_ETIKET, hareket="1:4", kalkan="2:2"), "Yok": AHRI_ETIKET})
+        hatalar = " | ".join(i for s, i in b if s == "✗")
+        self.assertIn("etiket Ahri: kalkan:2: resmî metinde sinyal yok", hatalar)
+        self.assertIn("etiket.json: pakette olmayan hero Yok", hatalar)
 
     def test_kimlik(self):
         self.assertEqual(uret.kimlik("Legend: Alacrity"), "legend_alacrity")

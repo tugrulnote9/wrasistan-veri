@@ -10,20 +10,26 @@ Yalnız standart kitaplık; yapay zekâ yok (K-4).
 
 import argparse
 import hashlib
+import http.client
 import json
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+import etiket
 import lua
 
-SEMA = 1
+SEMA = 2
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"
+CIN = "https://game.gtimg.cn/images/lgamem/act/lrlib/js"
 # PC'nin 2025 rün yenilemesinden önceki sürüm: WR'de duran eski rünlerin Türkçe adları burada.
 DD_ESKI = "14.24.1"
 YOLLAR = ("Keystone", "Domination", "Precision", "Resolve", "Sorcery")
@@ -44,7 +50,7 @@ CAPRAZ_ESKI = {
 KAYNAKLAR = {
     "hero.json": f"{RAW}/ry2x/WildRift-Merged-Champion-Data/gh-pages/data_tr_TR.json",
     "istatistik.json": f"{RAW}/ry2x/WildRift-Merged-Stats-Data/gh-pages/heroStats.json",
-    "cin.json": "https://game.gtimg.cn/images/lgamem/act/lrlib/js/heroList/hero_list.js",
+    "cin.json": f"{CIN}/heroList/hero_list.js",
     "esya.lua": f"{WIKI}/Module:WRItemData/data?action=raw",
     **{f"run-{y}.txt": f"{WIKI}/Template:WR_rune_path_infobox/{y}?action=raw" for y in YOLLAR},
     "capraz-esya.json": f"{RAW}/Nahilor/WRCalculator-/main/data/items/items.json",
@@ -54,10 +60,20 @@ KAYNAKLAR = {
 
 # ── indirme ──────────────────────────────────────────────────────────────
 
-def getir(adres):
+def getir(adres, deneme=4, bekle=time.sleep):
+    """Adresi okur; geçici ağ hatasında (bağlantı sıfırlama, zaman aşımı, 5xx) artan beklemeyle yeniden dener."""
     istek = urllib.request.Request(adres, headers={"User-Agent": "wrasistan-veri (github.com/tugrulnote9)"})
-    with urllib.request.urlopen(istek, timeout=60) as yanit:
-        return yanit.read()
+    for kalan in range(deneme - 1, -1, -1):
+        try:
+            with urllib.request.urlopen(istek, timeout=60) as yanit:
+                return yanit.read()
+        except urllib.error.HTTPError as hata:
+            if hata.code < 500 or not kalan:
+                raise
+        except (OSError, http.client.HTTPException):  # URLError ve zaman aşımı OSError'dır
+            if not kalan:
+                raise
+        bekle(2 * (deneme - kalan))
 
 
 def indir(klasor):
@@ -71,6 +87,12 @@ def indir(klasor):
                 (klasor / f"dd-{surum}-{dil}-{tur}.json").write_bytes(
                     getir(f"{DD}/cdn/{surum}/data/{dil}/{tur}.json"))
     (klasor / "dd-surumler.txt").write_text(f"{son}\n{DD_ESKI}\n")
+    # Resmî hero dosyaları (yetenek metinleri): etiket sinyalinin kaynağı (K-9).
+    nolar = list(json.loads((klasor / "cin.json").read_text(encoding="utf-8"))["heroList"])
+    (klasor / "hero").mkdir(exist_ok=True)
+    with ThreadPoolExecutor(4) as havuz:
+        for no, veri in zip(nolar, havuz.map(lambda no: getir(f"{CIN}/hero/{no}.js"), nolar)):
+            (klasor / "hero" / f"{no}.json").write_bytes(veri)
 
 
 def resim_adresleri(dosya_adlari):
@@ -298,7 +320,7 @@ def json_yaz(paket):
     return "\n".join(satirlar + ["}"]) + "\n"
 
 
-def uret(klasor, resim_bul=resim_adresleri):
+def uret(klasor, resim_bul=resim_adresleri, etiketler=None):
     def j(ad):
         return json.loads((klasor / ad).read_text(encoding="utf-8"))
     cin = j("cin.json")
@@ -314,7 +336,15 @@ def uret(klasor, resim_bul=resim_adresleri):
         "herolar": herolar(j("hero.json"), cin), "esyalar": e, "runler": r,
         "istatistik": istatistik(j("istatistik.json")),
     }
-    return paket, denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
+    bulgular = denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
+    return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler)
+
+
+def _surum_ozutu(dosya):
+    try:
+        return json.loads(dosya.read_text(encoding="utf-8")).get("sha256")
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def main(argv=None):
@@ -338,13 +368,18 @@ def main(argv=None):
         print(f"SONUÇ: uret ✗ {hatalar} denetim hatası · paket yazılmadı · {ozet}")
         return 1
     metin = json_yaz(paket)
-    g.cikis.mkdir(parents=True, exist_ok=True)
-    (g.cikis / "veri.json").write_text(metin, encoding="utf-8")
-    surum = {"sema": SEMA, "yama": paket["yama"], "uretim": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-             "sha256": hashlib.sha256(metin.encode()).hexdigest(), "boyut": len(metin.encode())}
-    (g.cikis / "surum.json").write_text(json.dumps(surum, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    veri, surum_dosyasi = g.cikis / "veri.json", g.cikis / "surum.json"
+    # İçerik aynıysa dosyalara dokunulmaz: günlük iş yalnız üretim saati değişti diye yeni sürüm yayımlamaz.
+    ozut = hashlib.sha256(metin.encode()).hexdigest()
+    ayni = veri.exists() and veri.read_text(encoding="utf-8") == metin and _surum_ozutu(surum_dosyasi) == ozut
+    if not ayni:
+        g.cikis.mkdir(parents=True, exist_ok=True)
+        veri.write_text(metin, encoding="utf-8")
+        surum = {"sema": SEMA, "yama": paket["yama"], "uretim": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+                 "sha256": ozut, "boyut": len(metin.encode())}
+        surum_dosyasi.write_text(json.dumps(surum, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     uyari = sum(s == "⚠" for s, _ in bulgular)
-    print(f"SONUÇ: uret ✓ {ozet} · {surum['boyut'] // 1024} KB · ⚠ {uyari}")
+    print(f"SONUÇ: uret ✓ {ozet} · {len(metin.encode()) // 1024} KB · ⚠ {uyari}" + (" · değişmedi" if ayni else ""))
     return 0
 
 
