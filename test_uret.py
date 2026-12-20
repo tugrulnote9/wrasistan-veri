@@ -63,7 +63,7 @@ def kaynak_yaz(klasor, esya=ESYA_LUA, hero_ek=()):
         satirlar = ("|slot1 = Electrocute,Aery" if yol == "Keystone" else
                     f"|name1 = a\n|slot1 = {yol} Bir\n|slot2 = {yol} İki\n|slot3 = Legend: {yol}")
         (k / f"run-{yol}.txt").write_text(satirlar)
-    (k / "capraz-esya.json").write_text(json.dumps({"items": [{"name": "Long Sword"}, {"name": "Stasis Enchant"}]}))
+    (k / "capraz-esya.json").write_text(json.dumps({"items": [{"name": "Long Sword"}, {"name": "Stasis Enchant"}, {"name": "Yeni Eşya"}]}))
     (k / "capraz-run.json").write_text(json.dumps({"runes": [{"name": "Electrocute"}]}))
     (k / "dd-surumler.txt").write_text("16.1\n14.24.1\n")
     for surum, (esya_tr, run_tr) in {"16.1": ("Uzun Kılıç", "Elektrik Ver"), "14.24.1": ("Eski Kılıç", "Aery Çağır")}.items():
@@ -115,7 +115,8 @@ class UretTesti(unittest.TestCase):
         uyarilar = " | ".join(i for s, i in b if s == "⚠")
         self.assertTrue(any("hero sayısı 1 < 130" in h for h in hatalar))
         self.assertIn("诺拉 (10166)", uyarilar)
-        self.assertIn("Stasis Enchant", uyarilar)
+        self.assertIn("pakette olmayan eşya: Yeni Eşya", uyarilar)
+        self.assertNotIn("Stasis Enchant", uyarilar)  # CAPRAZ_ESKI
         self.assertIn("resmi bulunamayan 1: Boots", uyarilar)
         self.assertIn("Türkçe adı bulunamayan", uyarilar)
 

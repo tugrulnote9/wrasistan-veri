@@ -34,6 +34,13 @@ ESYA_TURLERI = ("physical", "magical", "defense", "support")
 OZELLIKLER = ("ad", "ah", "ap", "armor", "armpen", "armpenflat", "as", "crit", "hp", "hp5", "hsp", "lifesteal",
               "mana", "mp5", "mpen", "mpenflat", "mr", "ms", "msflat", "omnivamp", "tenacity")
 
+# Çapraz kaynağın eskimiş kayıtları: farkı her üretimde yeniden göstermesin. Gerekçe yanında.
+CAPRAZ_ESKI = {
+    # Bot büyüleri oyundan kaldırıldı (wiki ve kullanıcı, 20 Aralık 2026).
+    "Gargoyle Enchant", "Glorious Enchant", "Locket Enchant", "Meteor Enchant", "Protobelt Enchant",
+    "Quicksilver Enchant", "Repulsor Enchant", "Stasis Enchant",
+}
+
 KAYNAKLAR = {
     "hero.json": f"{RAW}/ry2x/WildRift-Merged-Champion-Data/gh-pages/data_tr_TR.json",
     "istatistik.json": f"{RAW}/ry2x/WildRift-Merged-Stats-Data/gh-pages/heroStats.json",
@@ -237,7 +244,7 @@ def denetle(p, cin, capraz_esya, capraz_run, tr_esya, tr_run):
 
     # Çapraz denetim (lisanssız kaynak, yalnız karşılaştırma; docs/40 §1).
     paket_esya = {x["ad_en"] for x in e}
-    for ad, fark in (("eşya", {i["name"] for i in capraz_esya["items"]} - paket_esya),
+    for ad, fark in (("eşya", {i["name"] for i in capraz_esya["items"]} - paket_esya - CAPRAZ_ESKI),
                      ("rün", {i["name"] for i in capraz_run["runes"]} - {x["ad_en"] for x in r})):
         kural(not fark, f"çapraz kaynakta olup pakette olmayan {ad}: {', '.join(sorted(fark))}", "⚠")
     return b
