@@ -28,7 +28,7 @@ import etki
 import lua
 import resmi
 
-SEMA = 3
+SEMA = 4
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"

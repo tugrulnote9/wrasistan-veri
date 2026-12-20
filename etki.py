@@ -37,7 +37,7 @@ ESYA = {
     # kendi build'ine
     "kilic": r"using an ability(?:,| causes) your next (?:basic )?attack",
     "isabet": r"on-hit|on-attack|basic attacks? (?:against (?:champions|a certain target) )?(?:deal|will generate)",
-    "kritik_guc": r"critical(?:ly)? str", "yakma": r"\bburn|every (?:0\.5 )?seconds?\b|per second|for each second in combat",
+    "kritik_guc": r"critical(?:ly)? str", "buyu_guc": r"increases ability power by \d+%", "yakma": r"\bburn|every (?:0\.5 )?seconds?\b|per second|for each second in combat",
     "ani_vurus": r"your next (?:basic attack|damaging ability)|execute|below \d+% health|with lightning|missiles"
                  r"|consume them all to deal",
     "durtme": r"cast from at least|damaging ability|bonus attack range",

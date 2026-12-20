@@ -37,7 +37,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 
 `resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
 
-## Şema (sürüm 3)
+## Şema (sürüm 4)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -119,6 +119,7 @@ Güç: 1 yan etki · 2 belirgin ama koşullu ya da kısmi · 3 kaydın kimliği.
 | `kilic` | Büyü Kılıcı: yetenekten sonraki temel saldırıyı güçlendirir |
 | `isabet` | isabet etkisi (her temel saldırıda ek hasar ya da etki) |
 | `kritik_guc` | kritik vuruşu güçlendirir |
+| `buyu_guc` | büyü gücünü yüzdeyle büyütür |
 | `ani_vurus` | tek seferde ek hasar, bitirme |
 | `yakma` | sürekli hasar: yanma ya da dövüş uzadıkça artan hasar |
 | `durtme` | uzaktan yıpratmayı güçlendirir (menzil, uzak atışa ek hasar) |
