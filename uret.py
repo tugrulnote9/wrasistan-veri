@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""WRAsistan veri paketini üretir ve denetler (README: kaynaklar, şema, denetim).
+
+Kullanım: python3 uret.py [--kaynak DİZİN] [--indir] [--cikis DİZİN]
+  --indir   kaynakları internetten DİZİN'e indirir (yoksa var olanı okur)
+Çıkış: 0 paket yazıldı · 1 denetim ✗ (paket yazılmaz) · 2 kaynak okunamadı.
+Son satır: SONUÇ: uret ✓|✗ …  (⚠ satırları paketi durdurmaz, okunur.)
+Yalnız standart kitaplık; yapay zekâ yok (K-4).
+"""
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+import lua
+
+SEMA = 1
+WIKI = "https://wiki.leagueoflegends.com/en-us"
+RAW = "https://raw.githubusercontent.com"
+DD = "https://ddragon.leagueoflegends.com"
+# PC'nin 2025 rün yenilemesinden önceki sürüm: WR'de duran eski rünlerin Türkçe adları burada.
+DD_ESKI = "14.24.1"
+YOLLAR = ("Keystone", "Domination", "Precision", "Resolve", "Sorcery")
+KORIDORLAR = ("top", "jungle", "mid", "ad", "support")
+ROLLER = ("assassin", "fighter", "mage", "marksman", "support", "tank")
+ESYA_TURLERI = ("physical", "magical", "defense", "support")
+# Wiki özellik kısaltmaları (README "Şema"); yenisi gelirse denetim durdurur, şema ve uygulama birlikte güncellenir.
+OZELLIKLER = ("ad", "ah", "ap", "armor", "armpen", "armpenflat", "as", "crit", "hp", "hp5", "hsp", "lifesteal",
+              "mana", "mp5", "mpen", "mpenflat", "mr", "ms", "msflat", "omnivamp", "tenacity")
+
+KAYNAKLAR = {
+    "hero.json": f"{RAW}/ry2x/WildRift-Merged-Champion-Data/gh-pages/data_tr_TR.json",
+    "istatistik.json": f"{RAW}/ry2x/WildRift-Merged-Stats-Data/gh-pages/heroStats.json",
+    "cin.json": "https://game.gtimg.cn/images/lgamem/act/lrlib/js/heroList/hero_list.js",
+    "esya.lua": f"{WIKI}/Module:WRItemData/data?action=raw",
+    **{f"run-{y}.txt": f"{WIKI}/Template:WR_rune_path_infobox/{y}?action=raw" for y in YOLLAR},
+    "capraz-esya.json": f"{RAW}/Nahilor/WRCalculator-/main/data/items/items.json",
+    "capraz-run.json": f"{RAW}/Nahilor/WRCalculator-/main/data/runes/runes.json",
+}
+
+
+# ── indirme ──────────────────────────────────────────────────────────────
+
+def getir(adres):
+    istek = urllib.request.Request(adres, headers={"User-Agent": "wrasistan-veri (github.com/tugrulnote9)"})
+    with urllib.request.urlopen(istek, timeout=60) as yanit:
+        return yanit.read()
+
+
+def indir(klasor):
+    klasor.mkdir(parents=True, exist_ok=True)
+    for ad, adres in KAYNAKLAR.items():
+        (klasor / ad).write_bytes(getir(adres))
+    son = json.loads(getir(f"{DD}/api/versions.json"))[0]
+    for surum in (son, DD_ESKI):
+        for dil in ("en_US", "tr_TR"):
+            for tur in ("item", "runesReforged"):
+                (klasor / f"dd-{surum}-{dil}-{tur}.json").write_bytes(
+                    getir(f"{DD}/cdn/{surum}/data/{dil}/{tur}.json"))
+    (klasor / "dd-surumler.txt").write_text(f"{son}\n{DD_ESKI}\n")
+
+
+def resim_adresleri(dosya_adlari):
+    """Wiki dosya adı → gerçek adres (yalnız var olanlar); 50'şer sorgu."""
+    sonuc, adlar = {}, sorted(set(dosya_adlari))
+    for i in range(0, len(adlar), 50):
+        basliklar = "|".join("File:" + a for a in adlar[i:i + 50])
+        adres = f"{WIKI}/api.php?action=query&prop=imageinfo&iiprop=url&format=json&titles=" + \
+            urllib.parse.quote(basliklar)
+        sayfalar = json.loads(getir(adres))["query"]
+        ad_esle = {n["to"]: n["from"] for n in sayfalar.get("normalized", [])}
+        for s in sayfalar["pages"].values():
+            if "imageinfo" in s:
+                ad = ad_esle.get(s["title"], s["title"])[len("File:"):]
+                sonuc[ad.replace(" ", "_")] = s["imageinfo"][0]["url"].split("?")[0]
+    return sonuc
+
+
+# ── çeviri ───────────────────────────────────────────────────────────────
+
+def turkce_adlar(klasor):
+    """İngilizce ad (küçük harf) → Türkçe ad; ddragon'un iki sürümünden, yeni sürüm önce gelir."""
+    surumler = (klasor / "dd-surumler.txt").read_text().split()
+    esya, run = {}, {}
+    for surum in surumler:
+        def oku(dil, tur):
+            return json.loads((klasor / f"dd-{surum}-{dil}-{tur}.json").read_text())
+        en, tr = oku("en_US", "item")["data"], oku("tr_TR", "item")["data"]
+        for k, v in en.items():
+            if k in tr:
+                esya.setdefault(v["name"].lower(), tr[k]["name"])
+        for a, b in zip(oku("en_US", "runesReforged"), oku("tr_TR", "runesReforged")):
+            for sa, sb in zip(a["slots"], b["slots"]):
+                for x, y in zip(sa["runes"], sb["runes"]):
+                    run.setdefault(x["name"].lower(), y["name"])
+    elle = json.loads((Path(__file__).parent / "ceviri.json").read_text())
+    esya.update({k.lower(): v for k, v in elle["esya"].items()})
+    run.update({k.lower(): v for k, v in elle["run"].items()})
+    # WR adı PC'dekinden biraz farklı olabilir: "Aery" → PC "Summon Aery".
+    for en_ad, pc_ad in elle["pc_adi"].items():
+        if pc_ad.lower() in run:
+            run.setdefault(en_ad.lower(), run[pc_ad.lower()])
+    return esya, run
+
+
+def kimlik(ad):
+    return re.sub(r"[^a-z0-9]+", "_", ad.lower().replace("'", "")).strip("_")
+
+
+# ── tablolar ─────────────────────────────────────────────────────────────
+
+def herolar(hero, cin):
+    cin_liste = cin["heroList"]
+    sonuc = []
+    for h in hero:
+        if not h.get("is_wr"):
+            continue
+        c = cin_liste.get(str(h["hero_id"]), {})
+        sonuc.append({
+            "id": h["id"], "ad": h["name"], "unvan": h["title"],
+            "koridorlar": h["lanes"], "roller": h["roles"],
+            "resim": c.get("avatar"), "no": h["hero_id"],
+        })
+    return sorted(sonuc, key=lambda x: x["id"])
+
+
+def esyalar(tablo, tr):
+    def alan(e, ad, alt=None, derinlik=0):
+        # Dönüşmüş eşya (Muramana) bir alanı ya da özelliği kaynağından alır: "=>Manamune".
+        v = e.get(ad)
+        if alt is not None and isinstance(v, dict):
+            v = v.get(alt)
+        if isinstance(v, str) and v.startswith("=>"):
+            if derinlik >= 3 or v[2:] not in tablo:
+                raise ValueError(f"{ad} yönlendirmesi çözülemedi: {v!r}")
+            return alan(tablo[v[2:]], ad, alt, derinlik + 1)
+        return v
+
+    secilen = {ad: e for ad, e in tablo.items()
+               if alan(e, "buy") and (e.get("modes") or {}).get("classic_5v5") is not False
+               and e.get("type") != ["Trinket"]}
+    # Wiki'nin sayısal id'si yinelenebiliyor (veri hatası): kimlik İngilizce addan türetilir.
+    sonuc = []
+    for ad, e in secilen.items():
+        tur, menu = e.get("type"), alan(e, "menu") or {}
+        if not isinstance(menu, dict) or not isinstance(alan(e, "buy"), int):
+            raise ValueError(f"eşya {ad}: menü ya da fiyat biçimi tanınmadı")
+        sonuc.append({
+            "id": kimlik(ad), "ad": tr.get(ad.lower(), ad), "ad_en": ad, "fiyat": alan(e, "buy"),
+            "kademe": e.get("tier"), "turler": [t for t in ESYA_TURLERI if menu.get(t)],
+            "bot": tur == ["Boots"], "ozellik": {k: alan(e, "stats", k) for k in e.get("stats") or {}},
+            "tarif": [kimlik(p) for p in e.get("recipe") or []],
+            "sinir": [e[k] for k in ("itemlimit", "itemlimit2") if e.get(k)],
+            "donusur": kimlik(tur[2:]) if isinstance(tur, str) and tur.startswith("=>") else None,
+            "resim": f"{ad} WR item.png".replace(" ", "_"),
+        })
+    return sorted(sonuc, key=lambda x: x["id"])
+
+
+def runler(sablonlar, tr):
+    sonuc = []
+    for yol in YOLLAR:
+        for yuva, liste in re.findall(r"^\|slot(\d)\s*=\s*(.*)$", sablonlar[yol], re.M):
+            for ad in (a.strip() for a in liste.split(",") if a.strip()):
+                sonuc.append({
+                    "id": kimlik(ad), "ad": tr.get(ad.lower(), ad), "ad_en": ad,
+                    "yol": yol.lower(), "yuva": 0 if yol == "Keystone" else int(yuva),
+                    "resim": f"{ad.replace(':', '-')} WR rune.png".replace(" ", "_"),
+                })
+    return sonuc
+
+
+def istatistik(ist):
+    """Bütün rütbeler, koridor → hero id → [kazanma, seçilme, yasak] yüzde; güç sinyali (docs/40 §1)."""
+    return {k: {e["id"]: [float(e["win_rate_percent"]), float(e["appear_rate_percent"]),
+                          float(e["forbid_rate_percent"])] for e in liste}
+            for k, liste in sorted(ist["data"]["all"].items())}
+
+
+# ── denetim ──────────────────────────────────────────────────────────────
+
+def denetle(p, cin, capraz_esya, capraz_run, tr_esya, tr_run):
+    """(seviye, ileti) listesi; seviye ✗ paketi durdurur, ⚠ okunur."""
+    b = []
+
+    def kural(kosul, ileti, seviye="✗"):
+        if not kosul:
+            b.append((seviye, ileti))
+
+    h, e, r = p["herolar"], p["esyalar"], p["runler"]
+    for ad, liste, en_az in (("hero", h, 130), ("eşya", e, 100), ("rün", r, 45)):
+        kural(len(liste) >= en_az, f"{ad} sayısı {len(liste)} < {en_az}")
+        idler = [x["id"] for x in liste]
+        cift = sorted({str(i) for i in idler if idler.count(i) > 1})
+        kural(not cift, f"{ad}: yinelenen id {', '.join(cift)}: " +
+              ", ".join(x.get("ad_en", x["ad"]) for x in liste if str(x["id"]) in cift))
+    for x in h:
+        kural(x["koridorlar"] and set(x["koridorlar"]) <= set(KORIDORLAR), f"hero {x['id']}: koridor {x['koridorlar']}")
+        kural(x["roller"] and set(x["roller"]) <= set(ROLLER), f"hero {x['id']}: rol {x['roller']}")
+        kural(x["unvan"], f"hero {x['id']}: unvan yok")
+        kural(x["resim"], f"hero {x['id']}: resim yok", "⚠")
+    yeni = [f"{v['name']} ({k})" for k, v in cin["heroList"].items() if k not in {str(x["no"]) for x in h}]
+    kural(not yeni, f"Çin listesinde olup pakette olmayan hero: {', '.join(yeni)} (yeni hero, K-4 geçici etiket)", "⚠")
+
+    esya_id = {x["id"] for x in e}
+    for x in e:
+        kural(x["fiyat"] > 0, f"eşya {x['ad_en']}: fiyat {x['fiyat']}")
+        eksik = [t for t in x["tarif"] if t not in esya_id]
+        kural(not eksik, f"eşya {x['ad_en']}: tarifte bilinmeyen {eksik}")
+        tuhaf = {k: v for k, v in x["ozellik"].items() if k not in OZELLIKLER or not isinstance(v, (int, float))}
+        kural(not tuhaf, f"eşya {x['ad_en']}: tanınmayan özellik {tuhaf}")
+    kural(not _dongu(e), f"tarif döngüsü: {_dongu(e)}")
+    kural(sum(x["bot"] for x in e) >= 5, "bot sayısı < 5")
+    kural(len({x["ad_en"].lower() for x in e}) == len(e), "eşya: yinelenen ad")
+
+    for yol in YOLLAR[1:]:
+        for yuva in (1, 2, 3):
+            kural(any(x["yol"] == yol.lower() and x["yuva"] == yuva for x in r), f"rün: {yol} yuva {yuva} boş")
+    kural(sum(x["yol"] == "keystone" for x in r) >= 10, "anahtar rün sayısı < 10")
+
+    hero_id = {x["id"] for x in h}
+    for koridor, tablo in p["istatistik"].items():
+        kural(koridor in KORIDORLAR, f"istatistik: bilinmeyen koridor {koridor}")
+        kural(set(tablo) <= hero_id, f"istatistik {koridor}: bilinmeyen hero {sorted(set(tablo) - hero_id)}", "⚠")
+
+    cevirisiz = [x["ad_en"] for x, tr in [(x, tr_esya) for x in e] + [(x, tr_run) for x in r]
+                 if x["ad_en"].lower() not in tr]
+    kural(not cevirisiz, f"Türkçe adı bulunamayan {len(cevirisiz)}: {', '.join(cevirisiz)} (ceviri.json)", "⚠")
+    resimsiz = [x["ad_en"] for x in e + r if not x["resim"].startswith("http")]
+    kural(not resimsiz, f"resmi bulunamayan {len(resimsiz)}: {', '.join(resimsiz)}", "⚠")
+
+    # Çapraz denetim (lisanssız kaynak, yalnız karşılaştırma; docs/40 §1).
+    paket_esya = {x["ad_en"] for x in e}
+    for ad, fark in (("eşya", {i["name"] for i in capraz_esya["items"]} - paket_esya),
+                     ("rün", {i["name"] for i in capraz_run["runes"]} - {x["ad_en"] for x in r})):
+        kural(not fark, f"çapraz kaynakta olup pakette olmayan {ad}: {', '.join(sorted(fark))}", "⚠")
+    return b
+
+
+def _dongu(esyalar):
+    tarif = {x["id"]: x["tarif"] for x in esyalar}
+    durum = {}
+
+    def gez(i, yol):
+        if durum.get(i) == 1:
+            return yol + [i]
+        if durum.get(i) == 2 or i not in tarif:
+            return None
+        durum[i] = 1
+        for t in tarif[i]:
+            bulunan = gez(t, yol + [i])
+            if bulunan:
+                return bulunan
+        durum[i] = 2
+        return None
+
+    for i in tarif:
+        bulunan = gez(i, [])
+        if bulunan:
+            return bulunan
+    return None
+
+
+# ── yazım ────────────────────────────────────────────────────────────────
+
+def json_yaz(paket):
+    """Kayıt başına bir satır: git farkı okunur, boyut küçük kalır."""
+    satirlar = ["{"]
+    anahtarlar = list(paket)
+    for n, k in enumerate(anahtarlar):
+        v = paket[k]
+        son = "," if n < len(anahtarlar) - 1 else ""
+        if isinstance(v, list) and v and isinstance(v[0], dict):
+            satirlar.append(f" {json.dumps(k)}: [")
+            satirlar += [f"  {json.dumps(x, ensure_ascii=False, separators=(',', ':'))}" +
+                         ("," if i < len(v) - 1 else "") for i, x in enumerate(v)]
+            satirlar.append(f" ]{son}")
+        elif isinstance(v, dict) and k == "istatistik":
+            satirlar.append(f" {json.dumps(k)}: {{")
+            satirlar += [f"  {json.dumps(kk)}: {json.dumps(vv, ensure_ascii=False, separators=(',', ':'))}" +
+                         ("," if i < len(v) - 1 else "") for i, (kk, vv) in enumerate(v.items())]
+            satirlar.append(f" }}{son}")
+        else:
+            satirlar.append(f" {json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(',', ':'))}{son}")
+    return "\n".join(satirlar + ["}"]) + "\n"
+
+
+def uret(klasor, resim_bul=resim_adresleri):
+    def j(ad):
+        return json.loads((klasor / ad).read_text(encoding="utf-8"))
+    cin = j("cin.json")
+    tr_esya, tr_run = turkce_adlar(klasor)
+    sablonlar = {y: (klasor / f"run-{y}.txt").read_text(encoding="utf-8") for y in YOLLAR}
+    e = esyalar(lua.oku((klasor / "esya.lua").read_text(encoding="utf-8")), tr_esya)
+    r = runler(sablonlar, tr_run)
+    adres = resim_bul([x["resim"] for x in e + r])
+    for x in e + r:
+        x["resim"] = adres.get(x["resim"], x["resim"])
+    paket = {
+        "sema": SEMA, "yama": str(cin.get("version", "")),
+        "herolar": herolar(j("hero.json"), cin), "esyalar": e, "runler": r,
+        "istatistik": istatistik(j("istatistik.json")),
+    }
+    return paket, denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
+
+
+def main(argv=None):
+    a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    a.add_argument("--kaynak", type=Path, default=Path("kaynak"))
+    a.add_argument("--indir", action="store_true")
+    a.add_argument("--cikis", type=Path, default=Path("paket"))
+    g = a.parse_args(argv)
+    try:
+        if g.indir:
+            indir(g.kaynak)
+        paket, bulgular = uret(g.kaynak)
+    except Exception as hata:  # noqa: BLE001 — kaynak biçimi değişti: paket yazılmaz, son sağlam paket kalır
+        print(f"SONUÇ: uret ✗ kaynak okunamadı ya da biçimi değişti: {type(hata).__name__}: {hata}")
+        return 2
+    for seviye, ileti in bulgular:
+        print(seviye, ileti)
+    hatalar = sum(s == "✗" for s, _ in bulgular)
+    ozet = f"{len(paket['herolar'])} hero · {len(paket['esyalar'])} eşya · {len(paket['runler'])} rün · yama {paket['yama']}"
+    if hatalar:
+        print(f"SONUÇ: uret ✗ {hatalar} denetim hatası · paket yazılmadı · {ozet}")
+        return 1
+    metin = json_yaz(paket)
+    g.cikis.mkdir(parents=True, exist_ok=True)
+    (g.cikis / "veri.json").write_text(metin, encoding="utf-8")
+    surum = {"sema": SEMA, "yama": paket["yama"], "uretim": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+             "sha256": hashlib.sha256(metin.encode()).hexdigest(), "boyut": len(metin.encode())}
+    (g.cikis / "surum.json").write_text(json.dumps(surum, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    uyari = sum(s == "⚠" for s, _ in bulgular)
+    print(f"SONUÇ: uret ✓ {ozet} · {surum['boyut'] // 1024} KB · ⚠ {uyari}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
