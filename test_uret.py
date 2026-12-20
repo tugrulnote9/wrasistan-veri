@@ -254,7 +254,7 @@ class UretTesti(unittest.TestCase):
     def test_sema_etki_ve_gecici(self):
         p, b = self.uret()
         e, r = {x["id"]: x for x in p["esyalar"]}, {x["id"]: x for x in p["runler"]}
-        self.assertEqual(p["sema"], 4)
+        self.assertEqual(p["sema"], 5)
         self.assertEqual((e["mortal_reminder"]["etki"], e["mortal_reminder"]["gecici"]), ({"yara": 2, "zirh_del": 2}, True))
         self.assertEqual((e["long_sword"]["etki"], e["long_sword"]["gecici"]), ({}, False))  # ara parça etiketlenmez
         self.assertEqual(e["serylda"]["etki"], {"yara": 2})  # etkisi başka eşyadan (=>)

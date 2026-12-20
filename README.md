@@ -120,6 +120,7 @@ Güç: 1 yan etki · 2 belirgin ama koşullu ya da kısmi · 3 kaydın kimliği.
 | `isabet` | isabet etkisi (her temel saldırıda ek hasar ya da etki) |
 | `kritik_guc` | kritik vuruşu güçlendirir |
 | `buyu_guc` | büyü gücünü yüzdeyle büyütür |
+| `taban_sald` | taban saldırı gücünün payı kadar ek saldırı gücü verir (Sterak's Gage) |
 | `ani_vurus` | tek seferde ek hasar, bitirme |
 | `yakma` | sürekli hasar: yanma ya da dövüş uzadıkça artan hasar |
 | `durtme` | uzaktan yıpratmayı güçlendirir (menzil, uzak atışa ek hasar) |

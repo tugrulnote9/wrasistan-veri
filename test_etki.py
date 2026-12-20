@@ -32,6 +32,7 @@ class MetinTesti(unittest.TestCase):
         self.assertEqual(etki.sinyaller("esya", "slows enemies by 30%", {"ozellik": {}, "sinir": []}), ["yavaslat"])
         bos = {"ozellik": {}, "sinir": []}
         self.assertEqual(etki.sinyaller("esya", "Increases Ability Power by 30%.", bos), ["buyu_guc"])
+        self.assertEqual(etki.sinyaller("esya", "Gain bonus attack damage equal to 50% base AD.", bos), ["taban_sald"])
         self.assertEqual(etki.sinyaller("esya", "Increases ability power by 40 for 5 seconds.", bos), [])  # düz artış
         self.assertTrue(etki.kapsamda({"kademe": 2, "bot": True}))
         self.assertFalse(etki.kapsamda({"kademe": 2, "bot": False}))
