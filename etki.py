@@ -216,7 +216,7 @@ def metinleri_oku(klasor, tablo, esyalar, runler):
 def kaynak_oku(klasor):
     """(kapsamdaki kayıtlar {tur: {id: kayıt}}, metinler {tur: {id: metin}}); paketi üretmeden, ağsız."""
     import uret  # döngüsel içe aktarma: uret bu modülü yükler
-    tablo, esyalar, runler = uret.esya_run(klasor, {}, {})
+    tablo, esyalar, runler, *_ = uret.esya_run(klasor, {}, {})
     return ({"esya": {x["id"]: x for x in esyalar if kapsamda(x)}, "run": {x["id"]: x for x in runler}},
             metinleri_oku(klasor, tablo, esyalar, runler))
 

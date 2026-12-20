@@ -151,7 +151,7 @@
   "fleet_footwork": {"saldiri":2,"hareket":2,"durtme_karsi":2,"iz":"731a9aff"},
   "font_of_life": {"takim":2,"dayanik":1,"iz":"72bb2f26"},
   "gathering_storm": {"hasar":2,"iz":"877e7f91"},
-  "grasp_of_the_undying": {"dayanik":3,"saldiri":1,"iz":"136ddb50"},
+  "grasp_of_the_undying": {"dayanik":3,"saldiri":1,"calma":1,"iz":"136ddb50"},
   "guardian": {"takim":3,"ani_karsi":2,"iz":"1b5b05fc"},
   "hexflash": {"hareket":1,"iz":"f4fe8992"},
   "hubris": {"ani":1,"iz":"c6ac3d1e"},

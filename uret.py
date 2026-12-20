@@ -26,6 +26,7 @@ from pathlib import Path
 import etiket
 import etki
 import lua
+import resmi
 
 SEMA = 3
 WIKI = "https://wiki.leagueoflegends.com/en-us"
@@ -53,6 +54,8 @@ KAYNAKLAR = {
     "hero.json": f"{RAW}/ry2x/WildRift-Merged-Champion-Data/gh-pages/data_tr_TR.json",
     "istatistik.json": f"{RAW}/ry2x/WildRift-Merged-Stats-Data/gh-pages/heroStats.json",
     "cin.json": f"{CIN}/heroList/hero_list.js",
+    "resmi-esya.json": f"{CIN}/equip/equip.js",
+    "resmi-run.json": f"{CIN}/rune/rune.js",
     "esya.lua": f"{WIKI}/Module:WRItemData/data?action=raw",
     **{f"run-{y}.txt": f"{WIKI}/Template:WR_rune_path_infobox/{y}?action=raw" for y in YOLLAR},
     "capraz-esya.json": f"{RAW}/Nahilor/WRCalculator-/main/data/items/items.json",
@@ -84,8 +87,8 @@ def indir(klasor):
         (klasor / ad).write_bytes(getir(adres))
     son = json.loads(getir(f"{DD}/api/versions.json"))[0]
     for surum in (son, DD_ESKI):
-        for dil in ("en_US", "tr_TR"):
-            for tur in ("item", "runesReforged"):
+        for dil in ("en_US", "tr_TR", "zh_CN"):
+            for tur in ("item", "runesReforged")[dil == "zh_CN":]:  # Çince yalnız rün eşlemesi için (K-13)
                 (klasor / f"dd-{surum}-{dil}-{tur}.json").write_bytes(
                     getir(f"{DD}/cdn/{surum}/data/{dil}/{tur}.json"))
     (klasor / "dd-surumler.txt").write_text(f"{son}\n{DD_ESKI}\n")
@@ -145,6 +148,21 @@ def turkce_adlar(klasor):
         if pc_ad.lower() in run:
             run.setdefault(en_ad.lower(), run[pc_ad.lower()])
     return esya, run
+
+
+def pc_adlari(klasor):
+    """Data Dragon'un PC rün adları: Çince → İngilizce (resmî rün eşlemesinin bir tanığı, K-13)."""
+    sonuc = {}
+    for surum in (klasor / "dd-surumler.txt").read_text().split():
+        zh = klasor / f"dd-{surum}-zh_CN-runesReforged.json"
+        if not zh.exists():
+            continue
+        en = json.loads((klasor / f"dd-{surum}-en_US-runesReforged.json").read_text())
+        for a, b in zip(en, json.loads(zh.read_text(encoding="utf-8"))):
+            for sa, sb in zip(a["slots"], b["slots"]):
+                for x, y in zip(sa["runes"], sb["runes"]):
+                    sonuc.setdefault(y["name"], x["name"])
+    return sonuc
 
 
 def kimlik(ad):
@@ -355,10 +373,18 @@ def json_yaz(paket):
 
 
 def esya_run(klasor, tr_esya, tr_run):
-    """(wiki eşya tablosu, eşyalar, rünler); etki.py aynı kayıtları paketi üretmeden okur."""
+    """(wiki eşya tablosu, eşyalar, rünler, resmî bulgular, rün eşlemesi); etki.py aynı kayıtları paketi üretmeden okur.
+    Eşya fiyatı, özellikleri ve tarifi ile rün yeri resmî dosyadan yazılır (K-13); resmî dosya yoksa ✗."""
     sablonlar = {y: (klasor / f"run-{y}.txt").read_text(encoding="utf-8") for y in YOLLAR}
     tablo = lua.oku((klasor / "esya.lua").read_text(encoding="utf-8"))
-    return tablo, esyalar(tablo, tr_esya), runler(sablonlar, tr_run)
+    e, r = esyalar(tablo, tr_esya), runler(sablonlar, tr_run)
+    if not (klasor / "resmi-esya.json").exists():
+        return tablo, e, r, [("✗", "resmî eşya ve rün dosyası yok (uret.py --indir)")], {}
+    def oku(ad):
+        return json.loads((klasor / ad).read_text(encoding="utf-8"))
+    bulgular = resmi.uygula(e, tablo, oku("resmi-esya.json")["equipList"])
+    run_bulgu, run_esleme = resmi.run_uygula(r, oku("resmi-run.json")["runeList"], pc_adlari(klasor))
+    return tablo, e, r, bulgular + run_bulgu, run_esleme
 
 
 def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
@@ -366,7 +392,7 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
         return json.loads((klasor / ad).read_text(encoding="utf-8"))
     cin = j("cin.json")
     tr_esya, tr_run = turkce_adlar(klasor)
-    tablo, e, r = esya_run(klasor, tr_esya, tr_run)
+    tablo, e, r, resmi_bulgu, run_esleme = esya_run(klasor, tr_esya, tr_run)
     adres = resim_bul([x["resim"] for x in e + r])
     for x in e + r:
         x["resim"] = adres.get(x["resim"], x["resim"])
@@ -375,8 +401,9 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
         "herolar": herolar(j("hero.json"), cin), "esyalar": e, "runler": r,
         "istatistik": istatistik(j("istatistik.json")),
     }
-    bulgular = denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
+    bulgular = resmi_bulgu + denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
     bulgular += etki.paket_etkileri(e, r, etki.metinleri_oku(klasor, tablo, e, r), etkiler)
+    bulgular += resmi.run_sina(r, run_esleme)
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e})
 
 

@@ -97,6 +97,8 @@ def kaynak_yaz(klasor, esya=ESYA_LUA, hero_ek=()):
     (k / "istatistik.json").write_text(json.dumps({"data": {"all": {"mid": [
         {"id": "Ahri", "win_rate_percent": "51.5", "appear_rate_percent": "3", "forbid_rate_percent": "1.25"}]}}}))
     (k / "esya.lua").write_text(esya)
+    (k / "resmi-esya.json").write_text(json.dumps({"equipList": []}))  # resmî eşleme test_resmi.py'de
+    (k / "resmi-run.json").write_text(json.dumps({"runeList": []}))
     (k / "hero").mkdir()
     (k / "hero" / "10038.json").write_text(json.dumps(AHRI_DOSYA))
     (k / "run").mkdir()
@@ -268,6 +270,11 @@ class UretTesti(unittest.TestCase):
         self.assertIn("etki.json esya: pakette olmayan ya da kapsam dışı long_sword", hatalar)
         self.assertIn("etki terminus: yara: metinde sinyali yok", hatalar)
         self.assertIn("etki.json run: pakette olmayan ya da kapsam dışı yok", hatalar)
+
+    def test_resmi_dosya_yoksa_paket_durur(self):
+        (self.klasor / "resmi-esya.json").unlink()
+        _, b = self.uret()
+        self.assertIn(("✗", "resmî eşya ve rün dosyası yok (uret.py --indir)"), b)
 
     def test_kimlik(self):
         self.assertEqual(uret.kimlik("Legend: Alacrity"), "legend_alacrity")
