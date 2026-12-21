@@ -24,6 +24,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 | Koridor istatistiği (bütün rütbeler) | ry2x/WildRift-Merged-Stats-Data (`heroStats.json`) |
 | Hero resmi, yama sürümü, yeni hero yoklaması | Çin resmî sitesi (`hero_list.js`) |
 | Yetenek metinleri (etiket sinyali; metin pakete girmez) | Çin resmî sitesi (`hero/<no>.js`) |
+| Yetenek adları (Türkçe) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); yazımı Data Dragon `tr_TR` PC adından |
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
 | Eşya: ad, kademe, türler, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
 | Rün listesi | League of Legends Wiki, `Template:WR rune path infobox/<yol>` |
@@ -45,7 +46,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 |---|---|
 | `sema` | şema sürümü; uygulama tanımadığı sürümü yüklemez |
 | `yama` | oyun yaması (Çin resmî listesi) |
-| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`) |
+| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`), `yetenek` (yuva `I` `1`–`4` → Türkçe ad; aşağıda "Yetenek adları") |
 | `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `gecici` |
 | `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici` |
 | `istatistik` | koridor → hero id → `[kazanma %, seçilme %, yasak %]` |
@@ -55,6 +56,10 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 Şema değişirse `sema` artar; uygulama yeni şemayı tanıyan sürüme geçene dek eski paketle sürer. Uygulama tanımadığı sınıf, ölçek, sapma ya da etki anahtarını görürse paketi reddeder: anahtar eklemek de `sema`'yı artırır.
 
 Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır grubunun iki yazımından sık olanı esas alınır; kademe 4 eşya tek parçalı tarifindeki eşyanın `donusur`'udur; botun kademesi tarifindeki bottan türer (Boots of Speed 1, ondan yapılan 2, onun yükseltmesi 3).
+
+## Yetenek adları
+
+`yetenek.py`. Wild Rift'in Türkçe sitesindeki hero sayfası beş yuvanın adını oyunun yuva sırasıyla verir (PC'den ayrılan heroda da: Shyvana, Wukong). Site adları büyük harfle yazar: aynı adın PC'deki yazımı alınır, yoksa Türkçe başlık yazımına çevrilir. Site okunamazsa, biçimi değişirse ya da hero sitede eksikse paket durmaz; önceki paketteki ad kalır ve ⚠ çıkar. `+` yuvasının adı yoktur.
 
 ## Etiketler
 

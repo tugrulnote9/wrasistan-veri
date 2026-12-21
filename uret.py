@@ -27,6 +27,7 @@ import etiket
 import etki
 import lua
 import resmi
+import yetenek
 
 SEMA = 7
 WIKI = "https://wiki.leagueoflegends.com/en-us"
@@ -98,6 +99,7 @@ def indir(klasor):
     with ThreadPoolExecutor(4) as havuz:
         for no, veri in zip(nolar, havuz.map(lambda no: getir(f"{CIN}/hero/{no}.js"), nolar)):
             (klasor / "hero" / f"{no}.json").write_bytes(veri)
+    yetenek_indir(klasor, son)
     # Rün metinleri: etki sinyalinin kaynağı (K-10). Rün adı yol şablonlarından gelir.
     adlar = [x["ad_en"] for x in esya_run(klasor, {}, {})[2]]
     (klasor / "run").mkdir(exist_ok=True)
@@ -105,6 +107,23 @@ def indir(klasor):
         adres = [f"{WIKI}/Template:WR_Rune_data_{urllib.parse.quote(a.replace(' ', '_'))}?action=raw" for a in adlar]
         for ad, veri in zip(adlar, havuz.map(getir, adres)):
             (klasor / "run" / f"{kimlik(ad)}.txt").write_bytes(veri)
+
+
+def yetenek_indir(klasor, surum, getir=getir):
+    """Yetenek adları (yetenek.py). Site okunamazsa ya da biçimi değişirse paket durmaz: önceki paketin adları kalır."""
+    pc = json.loads(getir(f"{DD}/cdn/{surum}/data/tr_TR/championFull.json"))["data"]
+    (klasor / "dd-yetenek.json").write_text(json.dumps(
+        {k.lower(): [h["passive"]["name"], *(s["name"] for s in h["spells"])] for k, h in pc.items()}), encoding="utf-8")
+    (klasor / "yetenek.json").unlink(missing_ok=True)  # eski indirme taze sanılmasın
+    try:
+        yollar = yetenek.adresler(getir(yetenek.SITE + yetenek.LISTE).decode())
+        with ThreadPoolExecutor(6) as havuz:
+            adlar = list(havuz.map(lambda y: yetenek.adlar(getir(yetenek.SITE + y).decode()), yollar))
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as hata:
+        print(f"⚠ yetenek adları okunamadı: {type(hata).__name__}: {hata}")
+        return
+    (klasor / "yetenek.json").write_text(json.dumps(
+        {y.rstrip("/").rsplit("/", 1)[-1]: a for y, a in zip(yollar, adlar)}, ensure_ascii=False), encoding="utf-8")
 
 
 def resim_adresleri(dosya_adlari):
@@ -387,9 +406,10 @@ def esya_run(klasor, tr_esya, tr_run):
     return tablo, e, r, bulgular + run_bulgu, run_esleme
 
 
-def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
-    def j(ad):
-        return json.loads((klasor / ad).read_text(encoding="utf-8"))
+def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, onceki=None):
+    def j(ad, yoksa=None):
+        dosya = klasor / ad
+        return yoksa if yoksa is not None and not dosya.exists() else json.loads(dosya.read_text(encoding="utf-8"))
     cin = j("cin.json")
     tr_esya, tr_run = turkce_adlar(klasor)
     tablo, e, r, resmi_bulgu, run_esleme = esya_run(klasor, tr_esya, tr_run)
@@ -404,6 +424,7 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
     bulgular = resmi_bulgu + denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
     bulgular += etki.paket_etkileri(e, r, etki.metinleri_oku(klasor, tablo, e, r), etkiler)
     bulgular += resmi.run_sina(r, run_esleme)
+    bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki)
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
                                                     paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})
 
@@ -412,6 +433,13 @@ def _surum_ozutu(dosya):
     try:
         return json.loads(dosya.read_text(encoding="utf-8")).get("sha256")
     except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _onceki_herolar(dosya):
+    try:
+        return json.loads(dosya.read_text(encoding="utf-8"))["herolar"]
+    except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
@@ -424,7 +452,7 @@ def main(argv=None):
     try:
         if g.indir:
             indir(g.kaynak)
-        paket, bulgular = uret(g.kaynak)
+        paket, bulgular = uret(g.kaynak, onceki=_onceki_herolar(g.cikis / "veri.json"))
     except Exception as hata:  # noqa: BLE001 — kaynak biçimi değişti: paket yazılmaz, son sağlam paket kalır
         print(f"SONUÇ: uret ✗ kaynak okunamadı ya da biçimi değişti: {type(hata).__name__}: {hata}")
         return 2
