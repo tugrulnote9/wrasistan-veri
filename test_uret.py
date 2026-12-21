@@ -249,9 +249,10 @@ class UretTesti(unittest.TestCase):
         hatalar = " | ".join(i for s, i in b if s == "✗")
         self.assertIn("etiket Ahri: kalkan:2: resmî metinde sinyal yok", hatalar)
         self.assertIn("etiket.json: pakette olmayan hero Yok", hatalar)
-        _, b = self.uret({"Ahri": dict(AHRI_ETIKET, hareket="1:4", yapi={"mid": "nisanci buyu +tear +yok"})})
+        _, b = self.uret({"Ahri": dict(AHRI_ETIKET, hareket="1:4", yapi={"mid": "nisanci buyu +tear +yok @tear"})})
         self.assertIn("✗ etiket Ahri: yapi.sinif: sınıf role uymuyor (mage)", " | ".join(f"{s} {i}" for s, i in b))
         self.assertIn("⚠ etiket Ahri: yapi mid: imza eşyası pakette yok, yok sayıldı (yok)", " | ".join(f"{s} {i}" for s, i in b))
+        self.assertIn("⚠ etiket Ahri: yapi mid: anahtar rün pakette yok, yok sayıldı (tear)", " | ".join(f"{s} {i}" for s, i in b))
 
     def test_veri_kusurlari_kuralla_giderilir(self):
         p, _ = self.uret()
@@ -268,7 +269,7 @@ class UretTesti(unittest.TestCase):
     def test_sema_etki_ve_gecici(self):
         p, b = self.uret()
         e, r = {x["id"]: x for x in p["esyalar"]}, {x["id"]: x for x in p["runler"]}
-        self.assertEqual(p["sema"], 6)
+        self.assertEqual(p["sema"], 7)
         self.assertEqual(p["herolar"][0]["kaynak"], "mana")  # resmî dosyada mp > 0
         (self.klasor / "hero" / "10038.json").write_text(json.dumps({**AHRI_DOSYA, "hero": {"mp": "0", "mpperlevel": "0"}}))
         self.assertEqual(self.uret()[0]["herolar"][0]["kaynak"], "yok")  # manasız: enerji, can, öfke

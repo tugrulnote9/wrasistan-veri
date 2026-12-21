@@ -37,7 +37,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 
 `resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
 
-## Şema (sürüm 4)
+## Şema (sürüm 7)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -81,7 +81,7 @@ Sıra: `etiket.py ozet` (etiketsiz heroların sinyali) → satır yazılır → 
 
 Yetenekler: `I` pasif, `1`–`4` yetenekler, `+` resmî listedeki fazladan kayıt (ikinci kullanım). Etiket yalnız kitten gelir; eşya ve rün etkisi sayılmaz.
 
-**Yapı** (`yapi`): heronun kendi build'inin temeli (rakip tehdit profili değil). Koridor başına bir kayıt, heronun bütün koridorları yazılır. Kaynağın listesinde olmayan koridor (rehberde oynanan çift) yapısı yazılarak eklenir; istatistikte o koridorda seçilme payı en az %1 değilse ✗ (`EK_KORIDOR_PAYI`). Elle `"yapi":{"top":"duellocu fiz kilic isabet +trinity_force"}` → pakette `{"top":{"sinif":"duellocu","olcek":"fiz","sapma":["kilic","isabet"],"imza":["trinity_force"]}}`.
+**Yapı** (`yapi`): heronun kendi build'inin temeli (rakip tehdit profili değil). Koridor başına bir kayıt, heronun bütün koridorları yazılır. Kaynağın listesinde olmayan koridor (rehberde oynanan çift) yapısı yazılarak eklenir; istatistikte o koridorda seçilme payı en az %1 değilse ✗ (`EK_KORIDOR_PAYI`). Elle `"yapi":{"top":"duellocu fiz kilic isabet +trinity_force @conqueror"}` → pakette `{"top":{"sinif":"duellocu","olcek":"fiz","sapma":["kilic","isabet"],"imza":["trinity_force"],"anahtar":"conqueror"}}`.
 
 | Parça | Değer | Sınama (ölçü) |
 |---|---|---|
@@ -89,6 +89,7 @@ Yetenekler: `I` pasif, `1`–`4` yetenekler, `+` resmî listedeki fazladan kayı
 | ölçek | `fiz` `buyu` `karma` (build'in hasar özelliği; `karma` yalnız iki yönü birlikte alan build) | yetenek metnindeki oran toplamlarının yönü (`%攻击力`, `%法术强度`) |
 | sapma (0–3) | `mana` (gözyaşı ve mana eşyası ister) `hiz` (yetenek hızı) `isabet` (isabet etkileri) `kilic` (Büyü Kılıcı) `can` (canla ölçeklenir) `calma` (can çalma) `takim` (müttefik iyileştirme ve kalkan gücü) | `mana`: mana kullanır · `isabet`, `kilic`: metinde temel saldırı · `can`: kendi can oranı · `calma`: iyileşme sinyali · `takim`: iyileşme ya da kalkan sinyali · `hiz`: ölçüsüz |
 | imza (0–2) | `+eşya_id`; build'in başına sabitlenir. Yalnız türetilen build bilinen çekirdekten saptığında yazılır | id pakette yoksa ⚠ ve yok sayılır |
+| anahtar (0–1) | `@rün_id`; anahtar rün türetilmez, bu olur. Yalnız iki bağımsız kaynak aynı anahtarı veriyor ve motor başkasını seçiyorsa yazılır (WRAsistan `veri.anahtar-dayanak`); yazılmazsa pakette alan yoktur | id paketteki anahtar rünlerden değilse ⚠ ve yok sayılır |
 
 Ölçüye uymayan sınıf, ölçek ya da sapma ✗ verir; doğruysa `ek`e `yapi.sinif`, `yapi.olcek` ya da `yapi.<sapma>` anahtarıyla gerekçesi yazılır. `etiket.py ozet <hero>` ölçüyü gösterir. Kritik, temel saldırı bağımlılığı, ani ve sürekli hasar, dayanıklılık ve menzil yapıda yinelenmez: `etiket`ten okunur. Etiketsiz heronun yapısı ilk rolünden ve oran yönünden önerilir (`gecici`).
 

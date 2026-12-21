@@ -28,7 +28,7 @@ import etki
 import lua
 import resmi
 
-SEMA = 6
+SEMA = 7
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"
@@ -405,7 +405,7 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
     bulgular += etki.paket_etkileri(e, r, etki.metinleri_oku(klasor, tablo, e, r), etkiler)
     bulgular += resmi.run_sina(r, run_esleme)
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
-                                                    paket["istatistik"])
+                                                    paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})
 
 
 def _surum_ozutu(dosya):

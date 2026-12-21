@@ -90,20 +90,22 @@ def yapi_olcusu(hero_dosyasi):
             "iyilesme": "iyilesme" in sinyal, "kalkan": "kalkan" in sinyal}
 
 
-def yapi_coz(ham, koridorlar, roller, olcu, esya_idleri=None):
-    """Elle yazılan `yapi` → (paket biçimi, hatalar, uyarılar). Koridor başına '<sınıf> <ölçek> [sapma…] [+imza…]'."""
+def yapi_coz(ham, koridorlar, roller, olcu, esya_idleri=None, anahtarlar=None):
+    """Elle yazılan `yapi` → (paket biçimi, hatalar, uyarılar). Koridor başına
+    '<sınıf> <ölçek> [sapma…] [+imza…] [@anahtar]'."""
     yapi, ek = ham.get("yapi"), {k[5:]: v for k, v in ham.get("ek", {}).items() if k.startswith("yapi.")}
     if not isinstance(yapi, dict) or set(yapi) != set(koridorlar):
         return {}, [f"yapi {yapi!r}: heronun koridorları yazılmalı ({' '.join(koridorlar)})"], []
     hata, uyari, e, gereken = [], [], {}, set()
     for koridor in koridorlar:
         parca = str(yapi[koridor]).split()
-        imza, parca = [p[1:] for p in parca if p.startswith("+")], [p for p in parca if not p.startswith("+")]
+        imza, anahtar = ([p[1:] for p in parca if p.startswith(im)] for im in "+@")
+        parca = [p for p in parca if p[0] not in "+@"]
         sinif, olcek, sapma = (parca + ["", ""])[0], (parca + ["", ""])[1], parca[2:]
         if sinif not in SINIFLAR or olcek not in OLCEKLER or set(sapma) - set(SAPMALAR) or len(sapma) > 3 \
-                or len(set(sapma)) != len(sapma) or len(imza) > 2:
-            hata.append(f"yapi {koridor} {yapi[koridor]!r}: '<sınıf> <ölçek> [en çok 3 sapma] [+imza +imza]'; sınıflar "
-                        f"{' '.join(SINIFLAR)}; ölçekler {' '.join(OLCEKLER)}; sapmalar {' '.join(SAPMALAR)}")
+                or len(set(sapma)) != len(sapma) or len(imza) > 2 or len(anahtar) > 1:
+            hata.append(f"yapi {koridor} {yapi[koridor]!r}: '<sınıf> <ölçek> [en çok 3 sapma] [+imza +imza] [@anahtar]'; "
+                        f"sınıflar {' '.join(SINIFLAR)}; ölçekler {' '.join(OLCEKLER)}; sapmalar {' '.join(SAPMALAR)}")
             continue
         if not set(roller) & set(SINIFLAR[sinif]):
             gereken.add("sinif")
@@ -113,7 +115,10 @@ def yapi_coz(ham, koridorlar, roller, olcu, esya_idleri=None):
         if esya_idleri is not None:
             uyari += [f"yapi {koridor}: imza eşyası pakette yok, yok sayıldı ({i})" for i in imza if i not in esya_idleri]
             imza = [i for i in imza if i in esya_idleri]
-        e[koridor] = {"sinif": sinif, "olcek": olcek, "sapma": sapma, "imza": imza}
+        if anahtarlar is not None and set(anahtar) - set(anahtarlar):
+            uyari.append(f"yapi {koridor}: anahtar rün pakette yok, yok sayıldı ({anahtar[0]})")
+            anahtar = []
+        e[koridor] = {"sinif": sinif, "olcek": olcek, "sapma": sapma, "imza": imza, **dict(zip(["anahtar"], anahtar))}
     if not hata:
         neden = {"sinif": f"sınıf role uymuyor ({','.join(roller)})",
                  "olcek": f"ölçek oran yönüne uymuyor (fiziksel {olcu['ad']}, büyü {olcu['ap']})"}
@@ -241,7 +246,7 @@ def ek_koridor(h, yapi, istatistik):
     return bulgu
 
 
-def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None, istatistik=None):
+def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None, istatistik=None, anahtarlar=None):
     """Her heroya `etiket`, `yapi`, `gecici` ve `kaynak` (`mana` | `yok`, resmî `mp`) ekler; (seviye, ileti) bulgularını döndürür (uret.py çağırır)."""
     elle = oku() if elle is None else elle
     bulgu, onerilen, degisen = [], [], []
@@ -260,7 +265,8 @@ def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None, istatistik=No
         if h["id"] in elle and isinstance(ham.get("yapi"), dict):
             bulgu += ek_koridor(h, ham["yapi"], istatistik or {})
         h["etiket"], hatalar = coz(ham, sinyal)
-        h["yapi"], yapi_hatalari, uyarilar = yapi_coz(ham, h["koridorlar"], h["roller"], olcu, esya_idleri)
+        h["yapi"], yapi_hatalari, uyarilar = yapi_coz(ham, h["koridorlar"], h["roller"], olcu, esya_idleri,
+                                                     anahtarlar)
         h["gecici"] = "iz" not in ham or ham["iz"] != iz(sinyal)
         h["kaynak"] = "mana" if olcu["mana"] else "yok"  # motorda kesin kısıt: manasıza mana eşyası yok
         bulgu += [("✗", f"etiket {h['id']}: {x}") for x in hatalar + yapi_hatalari] if h["id"] in elle else []

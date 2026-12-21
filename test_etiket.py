@@ -84,8 +84,8 @@ class CozTesti(unittest.TestCase):
 class YapiTesti(unittest.TestCase):
     OLCU = etiket.yapi_olcusu(AHRI_DOSYA)
 
-    def coz(self, yapi, roller=("mage",), ek=None, esyalar=None, koridorlar=("mid",)):
-        return etiket.yapi_coz({"yapi": yapi, "ek": ek or {}}, list(koridorlar), list(roller), self.OLCU, esyalar)
+    def coz(self, yapi, roller=("mage",), ek=None, esyalar=None, koridorlar=("mid",), runler=None):
+        return etiket.yapi_coz({"yapi": yapi, "ek": ek or {}}, list(koridorlar), list(roller), self.OLCU, esyalar, runler)
 
     def test_olcu(self):
         self.assertEqual(self.OLCU, {"ad": 0, "ap": 60, "mana": True, "vurus": False, "can": False,
@@ -102,6 +102,16 @@ class YapiTesti(unittest.TestCase):
         self.assertEqual(uyari, ["yapi mid: imza eşyası pakette yok, yok sayıldı (yok)"])
         self.assertEqual(e, {"mid": {"sinif": "ani_buyucu", "olcek": "buyu", "sapma": ["mana", "calma"], "imza": ["tear"]},
                              "support": {"sinif": "buyuleyici", "olcek": "buyu", "sapma": ["takim"], "imza": []}})
+
+    def test_anahtar_istege_bagli(self):
+        yapi = {"mid": "ani_buyucu buyu mana @electrocute +tear", "support": "ani_buyucu buyu @yok"}
+        e, hata, uyari = self.coz(yapi, koridorlar=("mid", "support"), runler={"electrocute"})
+        self.assertEqual(hata, [])
+        self.assertEqual(e["mid"], {"sinif": "ani_buyucu", "olcek": "buyu", "sapma": ["mana"], "imza": ["tear"],
+                                    "anahtar": "electrocute"})
+        self.assertNotIn("anahtar", e["support"])  # pakette olmayan rün: motor türetir
+        self.assertEqual(uyari, ["yapi support: anahtar rün pakette yok, yok sayıldı (yok)"])
+        self.assertIn("[@anahtar]", " | ".join(self.coz({"mid": "ani_buyucu buyu @a @b"})[1]))
 
     def test_hatalar(self):
         for yapi, beklenen in (
