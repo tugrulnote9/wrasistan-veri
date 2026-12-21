@@ -29,7 +29,7 @@ import lua
 import resmi
 import yetenek
 
-SEMA = 8
+SEMA = 9
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"

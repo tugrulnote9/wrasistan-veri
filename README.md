@@ -154,7 +154,7 @@ Yükü eşyanın kendisi biriktiriyor ve büyümesi kalıcıysa `birikir` yazıl
 | `hareket` `mana` `hiz` `calma` | hareket hızı · mana · yetenek hızı · can kazanımı |
 | `kontrol` | kendi kitle kontrolüyle tetiklenir |
 | `atilma` | atılma, ışınlanma ya da görünmezlikle tetiklenir |
-| `ani_karsi` `durtme_karsi` `kk_karsi` | ani hasara · uzaktan yıpratmaya · kitle kontrolüne karşı |
+| `ani_karsi` `durtme_karsi` `kk_karsi` `dayanik_karsi` | ani hasara · uzaktan yıpratmaya · kitle kontrolüne · çok dayanıklı rakibe karşı |
 
 Anahtar listelerinin tek yeri burasıdır (betikte `etki.py` `ESYA` ve `RUN`); uygulamadaki karşılığı `Etki.kt`.
 

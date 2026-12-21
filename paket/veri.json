@@ -1,5 +1,5 @@
 {
- "sema": 8,
+ "sema": 9,
  "yama": "7.3",
  "herolar": [
   {"id":"Aatrox","ad":"Aatrox","unvan":"Darkin Kılıcı","koridorlar":["top","jungle"],"roller":["fighter"],"resim":"https://game.gtimg.cn/images/lgamem/act/lrlib/img/HeadIcon/H_S_10002.png","no":10002,"yetenek":{"I":"Ölümün Ulağı","1":"Darkin Kılıcı","2":"Cehennem Prangası","3":"Karanlık Hücum","4":"Dünyaların Sonu"},"etiket":{"hasar":[10,0,0],"ani":2,"surekli":2,"saldiri":1,"kritik":0,"dayanik":2,"menzil":0,"durtme":0,"can_yuzde":{"s":1,"k":"I"},"iyilesme":{"s":3,"k":"I34"},"hareket":{"s":1,"k":"3"},"kk":{"s":2,"tur":{"havaya":"12","yavas":"2"}}},"yapi":{"top":{"sinif":"dev","olcek":"fiz","sapma":["calma"],"imza":[]},"jungle":{"sinif":"dev","olcek":"fiz","sapma":["calma"],"imza":[],"anahtar":"fleet_footwork"}},"gecici":false,"kaynak":"yok"},
@@ -348,12 +348,12 @@
   {"id":"eyeball_collection","ad":"Gözyuvarı Koleksiyonu","ad_en":"Eyeball Collection","yol":"domination","yuva":3,"resim":"https://wiki.leagueoflegends.com/en-us/images/Eyeball_Collection_WR_rune.png","etki":{"hasar":2},"gecici":false},
   {"id":"relentless_hunter","ad":"İnsafsız Avcı","ad_en":"Relentless Hunter","yol":"domination","yuva":3,"resim":"https://wiki.leagueoflegends.com/en-us/images/Relentless_Hunter_WR_rune.png","etki":{"hareket":2},"gecici":false},
   {"id":"zombie_ward","ad":"Zombi Totem","ad_en":"Zombie Ward","yol":"domination","yuva":3,"resim":"https://wiki.leagueoflegends.com/en-us/images/Zombie_Ward_WR_rune.png","etki":{"takim":1},"gecici":false},
-  {"id":"brutal","ad":"Brutal","ad_en":"Brutal","yol":"precision","yuva":1,"resim":"https://wiki.leagueoflegends.com/en-us/images/Brutal_WR_rune.png","etki":{"saldiri":2},"gecici":false},
+  {"id":"brutal","ad":"Brutal","ad_en":"Brutal","yol":"precision","yuva":1,"resim":"https://wiki.leagueoflegends.com/en-us/images/Brutal_WR_rune.png","etki":{"saldiri":2,"hasar":1},"gecici":false},
   {"id":"triumph","ad":"Zafer","ad_en":"Triumph","yol":"precision","yuva":1,"resim":"https://wiki.leagueoflegends.com/en-us/images/Triumph_WR_rune.png","etki":{"calma":2,"mana":1},"gecici":false},
   {"id":"battle_zeal","ad":"Battle Zeal","ad_en":"Battle Zeal","yol":"precision","yuva":1,"resim":"https://wiki.leagueoflegends.com/en-us/images/Battle_Zeal_WR_rune.png","etki":{"surekli":2},"gecici":false},
-  {"id":"last_stand","ad":"Son Direniş","ad_en":"Last Stand","yol":"precision","yuva":2,"resim":"https://wiki.leagueoflegends.com/en-us/images/Last_Stand_WR_rune.png","etki":{"hasar":2,"surekli":1},"gecici":false},
-  {"id":"cut_down","ad":"Biç Devir","ad_en":"Cut Down","yol":"precision","yuva":2,"resim":"https://wiki.leagueoflegends.com/en-us/images/Cut_Down_WR_rune.png","etki":{"hasar":2},"gecici":false},
-  {"id":"coup_de_grace","ad":"Son Darbe","ad_en":"Coup de Grace","yol":"precision","yuva":2,"resim":"https://wiki.leagueoflegends.com/en-us/images/Coup_de_Grace_WR_rune.png","etki":{"hasar":2,"ani":1},"gecici":false},
+  {"id":"last_stand","ad":"Son Direniş","ad_en":"Last Stand","yol":"precision","yuva":2,"resim":"https://wiki.leagueoflegends.com/en-us/images/Last_Stand_WR_rune.png","etki":{"surekli":2,"dayanik":1},"gecici":false},
+  {"id":"cut_down","ad":"Biç Devir","ad_en":"Cut Down","yol":"precision","yuva":2,"resim":"https://wiki.leagueoflegends.com/en-us/images/Cut_Down_WR_rune.png","etki":{"hasar":2,"dayanik_karsi":2},"gecici":false},
+  {"id":"coup_de_grace","ad":"Son Darbe","ad_en":"Coup de Grace","yol":"precision","yuva":2,"resim":"https://wiki.leagueoflegends.com/en-us/images/Coup_de_Grace_WR_rune.png","etki":{"hasar":1,"ani":1},"gecici":false},
   {"id":"legend_alacrity","ad":"Efsane: Çeviklik","ad_en":"Legend: Alacrity","yol":"precision","yuva":3,"resim":"https://wiki.leagueoflegends.com/en-us/images/Legend-_Alacrity_WR_rune.png","etki":{"saldiri":2},"gecici":false},
   {"id":"legend_haste","ad":"Efsane: Hız","ad_en":"Legend: Haste","yol":"precision","yuva":3,"resim":"https://wiki.leagueoflegends.com/en-us/images/Legend-_Haste_WR_rune.png","etki":{"hiz":2},"gecici":false},
   {"id":"legend_bloodline","ad":"Efsane: Kan","ad_en":"Legend: Bloodline","yol":"precision","yuva":3,"resim":"https://wiki.leagueoflegends.com/en-us/images/Legend-_Bloodline_WR_rune.png","etki":{"calma":2},"gecici":false},

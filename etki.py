@@ -60,6 +60,7 @@ RUN = {
     # rakibe karşı
     "ani_karsi": r"would reduce you below|reduced post-mitigation|lethal damage",
     "durtme_karsi": r"regenerate|\bheal you", "kk_karsi": r"tenacity|slow resist",
+    "dayanik_karsi": r"against champions above \d+% health",
 }
 ANAHTARLAR = {"esya": ESYA, "run": RUN}
 # Metinde geçmeyen, sayısal veriden okunan sinyal (yalnız eşya): özellik ya da sınır grubu.
