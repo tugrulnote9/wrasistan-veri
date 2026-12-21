@@ -31,7 +31,7 @@ import resmi
 import sayi
 import yetenek
 
-SEMA = 12
+SEMA = 13
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"

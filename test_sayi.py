@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import kullanim
 import sayi
 from test_uret import AHRI_DOSYA, AHRI_HERO
 
@@ -176,8 +177,8 @@ class PaketTesti(unittest.TestCase):
         for h, d in zip(herolar, dosyalar):
             if d:
                 (self.k / "hero" / f"{h['no']}.json").write_text(json.dumps(d))
-        egri, bulgular = sayi.paket_sayilari(herolar, self.k, {})
-        return herolar, egri, ["".join(b) for b in bulgular if b[0] != "·"]
+        egri, bulgular = sayi.paket_sayilari(herolar, self.k, {}, {})
+        return herolar, egri, ["".join(b) for b in bulgular if b[0] != "·" and "kullanım" not in b[1]]
 
     def test_alanlar(self):
         (h,), egri, bulgu = self.uygula(AHRI_DOSYA)
@@ -190,6 +191,15 @@ class PaketTesti(unittest.TestCase):
         self.assertEqual((b["taban"], b["sayi"]), (None, {}))
         self.assertNotIn("hiz_taban", a["taban"])
         self.assertEqual([x[0] for x in bulgu], ["⚠"])
+
+    def test_kullanim_sayisi_yazilir(self):
+        (self.k / "hero" / "0.json").write_text(json.dumps(AHRI_DOSYA))
+        ham = AHRI_DOSYA["spells"][1]["detail"][0]
+        for yargi, kez, bekleyen in (({}, None, True), ({"H0": {"1": "2.5@" + kullanim.iz(ham)}}, 2.5, False)):
+            herolar = [{"id": "H0", "no": 0}]
+            _, bulgular = sayi.paket_sayilari(herolar, self.k, {}, yargi)
+            self.assertEqual(herolar[0]["sayi"]["1"]["etki"][0].get("kez"), kez)
+            self.assertEqual(any(b[0] == "⚠" and "H0 1" in b[1] for b in bulgular), bekleyen)
 
     def test_atlanan_formul_gorunur(self):
         self.assertEqual(sayi.atlanan("获得40%移动速度（40+5%法术强度）。造成60魔法伤害（60+35%法术强度）。"), ["获得40%移动速度（40+5%法术强度）"])

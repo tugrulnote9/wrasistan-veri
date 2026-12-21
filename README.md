@@ -14,6 +14,7 @@ python3 etiket.py ozet|metin|denetle|muhurle   # hero etiketleri (aşağıda "Et
 python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağıda "Etkiler")
 python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamalarının Türkçesi (aşağıda "Açıklama metinleri")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
+python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı")
 ```
 
 Çıkış kodu: 0 paket yazıldı · 1 denetim ✗ (paket yazılmaz) · 2 kaynak okunamadı ya da biçimi değişti. İçerik aynıysa `paket/` dosyalarına dokunulmaz (`· değişmedi`); geçici ağ hatasında indirme yeniden denenir. ⚠ satırları paketi durdurmaz; okunur ve gerekirse `ceviri.json` ya da kaynak düzeltilir.
@@ -41,7 +42,7 @@ python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetene
 
 `resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
 
-## Şema (sürüm 12)
+## Şema (sürüm 13)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -79,13 +80,32 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 | `etki[]` | metindeki sırayla her miktar: `tur` (`fiz` `buyu` `gercek` `karma`: yarı fiziksel yarı büyü, `iyi` `kalkan`), `taban`, `oran`, `olcu`, `artar` |
 | `oran` | özellik → çarpan: `ad` `ad_ek` `ap` `hp` `hp_ek` `zirh` `zirh_ek` `direnc` `direnc_ek` `mana` `mana_ek` `kritik` `hiz_ek` `yuru_ek` `delme` `hedef_hp` (hedefin azami canı) `yuk` (birikim başına); `_ek`: eşya ve rünle gelen kısım |
 | `olcu` | varsa `taban` yüzdedir, `oran` özelliğin birimi başına yüzde puan: hedefin canı `azami` `simdiki` `eksik`, heronun kendi canı `oz_azami` `oz_simdiki` `oz_eksik`, verilen hasar `verilen` |
+| `kez` `nasil` `yerine` | miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı"); yoksa bir kullanımda bir kez |
 | `artar` | seviyeyle büyür: seviye 1'den 15'e eklenen; null: kaynak ne kadar olduğunu yazmıyor |
 | `eksik` | yeteneğin bir etkisi okunamadı; uydurulmaz, hesap o yetenekte etikete döner |
 
-- **Miktar listesi toplam değildir:** ikinci hâl, yüklenmiş uç, yan hedef ve her vuruş ayrı miktardır; kaçının sayılacağını hesap belirler. Minyon ve canavar miktarları, sınırlar alınmaz.
+- **Miktar listesi toplam değildir:** ikinci hâl, yüklenmiş uç, yan hedef ve her vuruş ayrı miktardır; kaçının sayılacağı `kullanim.json`dadır. Minyon ve canavar miktarları, sınırlar alınmaz.
 - **Sağlama:** metindeki görünen sayı seviye 1 değeridir; formül onu vermiyorsa yetenek `·` satırında listelenir (kaynağın eskimiş sayısı, formül esas). Kaynağın düşürdüğü simge de bu sağlamayla bulunur ("40+45%": görünen 40 ise yetenek gücü). Ryze'da düşen simge mana sayıldı (PC'deki ölçeği; oyunda okunmadı).
 - **`sayi.json`:** kaynağın düzensiz cümlesi için yeniden yazım, `[kalıp, yerine]`; `N` bir sayıdır ve kaynaktan gelir, elle sayı yazılmaz. Metin değişip kalıp tutmazsa yetenek `eksik` olur ve ⚠ çıkar. Vel'Koz'un ultisi, pasifi dolmuş hedefteki gibi gerçek hasar sayılır.
 - Sıra: `sayi.py ozet` (okunamayanlar) → `sayi.json` satırı → `sayi.py denetle` → `uret.py`.
+
+### Kullanım sayısı
+
+`kullanim.py`, `kullanim.json`: bir miktarın, 6 saniyelik ölçü dövüşünde tek hedefe kaç kez işlediği. Yargıdır: resmî metin okunarak elle yazılır, betik sorulacak yeri bulur, denetler, mühürler. Yazım, `etki[]` sırasıyla virgüllü: `"3.75,v.33,1a@iz"`.
+
+| Yazım | Pakette | Anlam |
+|---|---|---|
+| `2` | `kez` 2 | bir kullanımda iki kez; beklemesi yazılmamış yetenekte ve pasifte dövüş boyunca iki kez |
+| `v.33` | `kez` 0,33, `nasil` `saldiri` | temel saldırıların bu payında |
+| `t.5` | `kez` 0,5, `nasil` `tum` | yalnız `verilen` ölçüsünde: bütün hasarın bu payı üzerinden (yarı süre etkinse ,5); `v` ile yazılırsa temel saldırı hasarı, düz sayıyla yeteneğin kendi hasarı üzerinden |
+| `1a` | ayrıca `yerine` | temel saldırının yerine geçer (miktar saldırının kendisini de içerir) |
+
+- **0:** öteki hâl (dönüşmüş biçim, yakın ya da uzak seçenek, dolmuş yük, güçlenmiş kullanım), yalnız yan hedefe işleyen, duvar gibi şart isteyen, ölünce ya da dövüş dışında işleyen, üst sınır. İki biçimli heroda ilk biçim sayılır.
+- **En az ve en çok** ayrı yazılmışsa yarımşar; kenar ve merkez de öyle. "En çok n" vuruşta tek hedefe işleyebilecek kadarı.
+- **Süren alan ve kanal** bütün süresince, en çok 6 sn; hızı yazmayan çağrı saniyede bir vurur. Eksik can başına artış yarı canla hesaplanır.
+- **Yetenekle tetiklenen pasif** dövüşte 3 (üç temel yetenek), bekleme süresi varsa ona göre. Birikimin ortası sayılır (5 yükten 3).
+- **Yargısız yetenek** (yeni hero, miktar sayısı değişmiş) temkinli sayılır: pasif 0, her türün ilk miktarı 1; ⚠ çıkar. Metnin sayılar dışındaki anlatımı değişirse yargı sürer, ⚠ çıkar.
+- Sıra: `kullanim.py ozet` → `kullanim.json` satırı → `kullanim.py muhurle` → `uret.py`.
 
 ## Açıklama metinleri
 
@@ -201,4 +221,4 @@ Anahtar listelerinin tek yeri burasıdır (betikte `etki.py` `ESYA` ve `RUN`); u
 
 ✗ ayrıca: yeteneklerin %10'undan çoğunun sayısı okunamıyor, taban değer olağan dışı ya da büyüme eğrisi herolarda farklı (kaynak değişti); mühürlü açıklaması kaynakla tutmayan eşya ya da rün; resmî eşya ve rün dosyası yok; resmî açıklamada tanınmayan özellik etiketi (biçim değişti, çıkış 2).
 
-⚠ (okunur; `sayi.json` kalıbı tutmayan yetenek; resmî dosyası olmayan hero; Türkçe metni olmayan ya da kaynağı değişen eşya ve rün; yeteneği sitede eksik hero; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.
+⚠ (okunur; `sayi.json` kalıbı tutmayan yetenek; kullanım sayısı yargısı bekleyen ya da metni değişen yetenek; resmî dosyası olmayan hero; Türkçe metni olmayan ya da kaynağı değişen eşya ve rün; yeteneği sitede eksik hero; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.

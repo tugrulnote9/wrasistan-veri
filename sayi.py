@@ -289,8 +289,10 @@ def _herolar(herolar, klasor, elle):
                            for y, b in zip(YUVALAR, ham["spells"])}
 
 
-def paket_sayilari(herolar, klasor, elle=None):
-    """Herolara `taban` ve `sayi` (yuva → sayılar) yazar; (büyüme eğrisi, bulgular) döner (uret.py çağırır)."""
+def paket_sayilari(herolar, klasor, elle=None, yargi=None):
+    """Herolara `taban` ve `sayi` (yuva → sayılar, kullanım sayısıyla) yazar; (büyüme eğrisi, bulgular) döner (uret.py çağırır)."""
+    import kullanim  # döngüsel içe aktarma: kullanim metni bu modülle okur
+    yargi, bekleyen = kullanim.oku() if yargi is None else yargi, []
     elle, bulgular, egriler, toplam, eksik, uymayan = oku() if elle is None else elle, [], {}, 0, [], []
     for h in herolar:
         h["taban"], h["sayi"] = None, {}
@@ -301,8 +303,10 @@ def paket_sayilari(herolar, klasor, elle=None):
         disi = [k for k, (a, u) in SINIR.items() if not a <= h["taban"].get(k, [0])[0] <= u]
         if disi:
             bulgular.append(("✗", f"sayi {h['id']}: taban değeri olağan dışı {disi} (kaynağın birimi değişti mi?)"))
-        for y, (_, sorunlar, uy) in yetenekler.items():
+        for (y, (s, sorunlar, uy)), kayit in zip(yetenekler.items(), ham["spells"]):
             toplam += 1
+            if n := kullanim.isle(y, s, (kayit.get("detail") or [""])[0], yargi.get(h["id"], {}).get(y)):
+                bekleyen.append(f"{h['id']} {y} ({n})")
             eksik += [f"{h['id']} {y}"] * bool(sorunlar)
             uymayan += [f"{h['id']} {y}"] * bool(uy)
             bulgular += [("⚠", f"sayi {h['id']} {y}: {x} (metin değişti: sayi.py ozet {h['id']})")
@@ -311,6 +315,8 @@ def paket_sayilari(herolar, klasor, elle=None):
         bulgular.append(("✗", f"sayi: büyüme eğrisi herolarda farklı: {sorted(v[0] for v in egriler.values())}"))
     if toplam and len(eksik) > (1 - EN_AZ_OKUNAN) * toplam:
         bulgular.append(("✗", f"sayi: {toplam} yeteneğin {len(eksik)} tanesi okunamadı (kaynağın yazımı değişti)"))
+    if bekleyen:
+        bulgular.append(("⚠", f"kullanım sayısı {len(bekleyen)}: {', '.join(bekleyen)} (kullanim.py ozet)"))
     yok = sorted(h["id"] for h in herolar if not h["taban"])
     if yok:
         bulgular.append(("⚠", f"resmî hero dosyası olmayan {len(yok)}: {', '.join(yok)} (sayısız)"))
