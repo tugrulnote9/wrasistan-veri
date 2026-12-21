@@ -230,6 +230,20 @@ class UretTesti(unittest.TestCase):
         self.assertTrue(p["herolar"][0]["gecici"])  # yeni sersemletme: etiket durur, işaret düşer
         self.assertIn("yetenek sinyali değişti ya da mühürsüz): Ahri", " | ".join(i for _, i in b))
 
+    def test_ek_koridor_istatistikle(self):
+        yapi = {"mid": "ani_buyucu buyu", "top": "ani_buyucu buyu"}
+        elle = {"Ahri": dict(AHRI_ETIKET, hareket="1:4", yapi=yapi)}
+        p, b = self.uret(elle)
+        self.assertEqual(p["herolar"][0]["koridorlar"], ["mid"])  # istatistikte top yok: eklenmez
+        self.assertIn("etiket Ahri: ek koridor top: seçilme payı %0 (en az %1)", " | ".join(i for s, i in b if s == "✗"))
+        ist = json.loads((self.klasor / "istatistik.json").read_text())
+        ist["data"]["all"]["top"] = [{"id": "Ahri", "win_rate_percent": "50", "appear_rate_percent": "1.4", "forbid_rate_percent": "1"}]
+        (self.klasor / "istatistik.json").write_text(json.dumps(ist))
+        p, b = self.uret(elle)
+        self.assertEqual(p["herolar"][0]["koridorlar"], ["mid", "top"])
+        self.assertEqual(set(p["herolar"][0]["yapi"]), {"mid", "top"})
+        self.assertNotIn("ek koridor", " | ".join(i for _, i in b))
+
     def test_hatali_ya_da_yabanci_etiket_paketi_durdurur(self):
         _, b = self.uret({"Ahri": dict(AHRI_ETIKET, hareket="1:4", kalkan="2:2"), "Yok": AHRI_ETIKET})
         hatalar = " | ".join(i for s, i in b if s == "✗")

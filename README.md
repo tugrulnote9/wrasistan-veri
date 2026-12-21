@@ -81,7 +81,7 @@ Sıra: `etiket.py ozet` (etiketsiz heroların sinyali) → satır yazılır → 
 
 Yetenekler: `I` pasif, `1`–`4` yetenekler, `+` resmî listedeki fazladan kayıt (ikinci kullanım). Etiket yalnız kitten gelir; eşya ve rün etkisi sayılmaz.
 
-**Yapı** (`yapi`): heronun kendi build'inin temeli (rakip tehdit profili değil). Koridor başına bir kayıt, heronun bütün koridorları yazılır. Elle `"yapi":{"top":"duellocu fiz kilic isabet +trinity_force"}` → pakette `{"top":{"sinif":"duellocu","olcek":"fiz","sapma":["kilic","isabet"],"imza":["trinity_force"]}}`.
+**Yapı** (`yapi`): heronun kendi build'inin temeli (rakip tehdit profili değil). Koridor başına bir kayıt, heronun bütün koridorları yazılır. Kaynağın listesinde olmayan koridor (rehberde oynanan çift) yapısı yazılarak eklenir; istatistikte o koridorda seçilme payı en az %1 değilse ✗ (`EK_KORIDOR_PAYI`). Elle `"yapi":{"top":"duellocu fiz kilic isabet +trinity_force"}` → pakette `{"top":{"sinif":"duellocu","olcek":"fiz","sapma":["kilic","isabet"],"imza":["trinity_force"]}}`.
 
 | Parça | Değer | Sınama (ölçü) |
 |---|---|---|

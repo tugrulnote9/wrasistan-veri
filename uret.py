@@ -404,7 +404,8 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None):
     bulgular = resmi_bulgu + denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
     bulgular += etki.paket_etkileri(e, r, etki.metinleri_oku(klasor, tablo, e, r), etkiler)
     bulgular += resmi.run_sina(r, run_esleme)
-    return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e})
+    return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
+                                                    paket["istatistik"])
 
 
 def _surum_ozutu(dosya):

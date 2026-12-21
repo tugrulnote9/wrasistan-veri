@@ -47,6 +47,7 @@ SINIFLAR = {
 }
 OLCEKLER = ("fiz", "buyu", "karma")
 # Sapma → dayandığı ölçü (yapi_olcusu); None: ölçüsüz, serbest.
+EK_KORIDOR_PAYI = 1  # elle eklenen koridorun istatistikteki en az seçilme payı (yüzde)
 SAPMALAR = {"mana": ("mana",), "hiz": None, "isabet": ("vurus",), "kilic": ("vurus",), "can": ("can",),
             "calma": ("iyilesme",), "takim": ("iyilesme", "kalkan")}
 ROL_SINIF = {"assassin": "suikastci", "fighter": "dalici", "mage": "ani_buyucu", "marksman": "nisanci",
@@ -227,7 +228,20 @@ def _onda(agirlik):
     return taban
 
 
-def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None):
+def ek_koridor(h, yapi, istatistik):
+    """Kaynağın koridor listesinde olmayan ama elle yapısı yazılan koridor: istatistikte seçilme payı yeterse heroya
+    eklenir (rehberde oynanan çift, P2-0 (8)); yetmezse ✗."""
+    bulgu = []
+    for k in [k for k in yapi if k not in h["koridorlar"]]:
+        pay = (istatistik.get(k, {}).get(h["id"]) or [0, 0])[1]
+        if pay >= EK_KORIDOR_PAYI:
+            h["koridorlar"].append(k)
+        else:
+            bulgu.append(("✗", f"etiket {h['id']}: ek koridor {k}: seçilme payı %{pay:g} (en az %{EK_KORIDOR_PAYI:g})"))
+    return bulgu
+
+
+def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None, istatistik=None):
     """Her heroya `etiket`, `yapi`, `gecici` ve `kaynak` (`mana` | `yok`, resmî `mp`) ekler; (seviye, ileti) bulgularını döndürür (uret.py çağırır)."""
     elle = oku() if elle is None else elle
     bulgu, onerilen, degisen = [], [], []
@@ -243,6 +257,8 @@ def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None):
             onerilen.append(h["id"])
         elif ham.get("iz") != iz(sinyal):
             degisen.append(h["id"])
+        if h["id"] in elle and isinstance(ham.get("yapi"), dict):
+            bulgu += ek_koridor(h, ham["yapi"], istatistik or {})
         h["etiket"], hatalar = coz(ham, sinyal)
         h["yapi"], yapi_hatalari, uyarilar = yapi_coz(ham, h["koridorlar"], h["roller"], olcu, esya_idleri)
         h["gecici"] = "iz" not in ham or ham["iz"] != iz(sinyal)
@@ -327,11 +343,15 @@ def denetle(klasor, muhurlenecek=None):
         print(f"✗ {ad}: kaynakta böyle hero yok")
         hatali += 1
     hedef = _sec(elle, muhurlenecek) if muhurlenecek else None
+    from uret import istatistik  # döngüsel içe aktarmayı önler (uret etiket'i içe aktarır)
+    ist = istatistik(json.loads((Path(klasor) / "istatistik.json").read_text(encoding="utf-8")))
     for ad in sorted(set(elle) & set(herolar)):
         dosya = hero_oku(klasor, herolar[ad]["hero_id"])
         sinyal = sinyaller(dosya)
-        hatalar = coz(elle[ad], sinyal)[1] + \
-            yapi_coz(elle[ad], herolar[ad]["lanes"], herolar[ad]["roles"], yapi_olcusu(dosya))[1]
+        h = {"id": ad, "koridorlar": list(herolar[ad]["lanes"])}
+        ek = ek_koridor(h, elle[ad]["yapi"], ist) if isinstance(elle[ad].get("yapi"), dict) else []
+        hatalar = coz(elle[ad], sinyal)[1] + [i for _, i in ek] + \
+            yapi_coz(elle[ad], h["koridorlar"], herolar[ad]["roles"], yapi_olcusu(dosya))[1]
         for x in hatalar:
             print(f"✗ {ad}: {x}")
         hatali += bool(hatalar)
