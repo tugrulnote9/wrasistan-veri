@@ -28,9 +28,10 @@ import etki
 import lua
 import metin as aciklama
 import resmi
+import sayi
 import yetenek
 
-SEMA = 10
+SEMA = 11
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"
@@ -115,6 +116,8 @@ def yetenek_indir(klasor, surum, getir=getir):
     pc = json.loads(getir(f"{DD}/cdn/{surum}/data/tr_TR/championFull.json"))["data"]
     (klasor / "dd-yetenek.json").write_text(json.dumps(
         {k.lower(): [h["passive"]["name"], *(s["name"] for s in h["spells"])] for k, h in pc.items()}), encoding="utf-8")
+    # PC'nin taban saldırı hızı WR'de de geçerli (README "Sayılar"); resmî dosya yalnız seviye 1 ek hızını verir.
+    (klasor / "dd-hiz.json").write_text(json.dumps({k.lower(): h["stats"]["attackspeed"] for k, h in pc.items()}))
     (klasor / "yetenek.json").unlink(missing_ok=True)  # eski indirme taze sanılmasın
     try:
         yollar = yetenek.adresler(getir(yetenek.SITE + yetenek.LISTE).decode())
@@ -433,6 +436,8 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
     bulgular += aciklama.uygula(r, "run", kaynak, metinler, onceki.get("runler"))
     bulgular += resmi.run_sina(r, run_esleme)
     bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki.get("herolar"))
+    paket["buyume"], sayi_bulgu = sayi.paket_sayilari(paket["herolar"], klasor, j("dd-hiz.json", {}))
+    bulgular += sayi_bulgu
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
                                                     paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})
 

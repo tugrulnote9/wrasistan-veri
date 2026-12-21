@@ -82,7 +82,7 @@ class YetenekTesti(unittest.TestCase):
         self.assertEqual((yeni[0]["yetenek"], yeni[0]["yetenek_metin"]), ({}, {}))  # iki aday: yanlış heronun adı yazılmaz
 
     def test_indirme_hatasi_paketi_durdurmaz(self):
-        pc = json.dumps({"data": {"Aatrox": {"passive": {"name": "P"}, "spells": [{"name": "Q"}]}}}).encode()
+        pc = json.dumps({"data": {"Aatrox": {"passive": {"name": "P"}, "spells": [{"name": "Q"}], "stats": {"attackspeed": 0.651}}}}).encode()
 
         def getir(adres, liste=LISTE):
             return pc if "championFull" in adres else (liste if adres.endswith("/champions/") else hero_sayfasi(*AATROX)).encode()

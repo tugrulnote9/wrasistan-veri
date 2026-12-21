@@ -66,14 +66,20 @@ ESYA_LUA = """return {
 
 AHRI_YETENEK = [
     {"name": "p", "description": "可回复40生命值", "detail": [], "cdtime": "0"},
-    {"name": "q", "description": "造成魔法伤害，返程造成真实伤害", "detail": ["一级", "造成145真实伤害（145+60%法术强度）"], "cdtime": "7"},
+    {"name": "q", "description": "造成魔法伤害，返程造成真实伤害", "detail": ["造成40真实伤害（40+60%法术强度）", "造成145真实伤害（145+60%法术强度）"], "cdtime": "7"},
     {"name": "w", "description": "提升移动速度", "detail": [], "cdtime": "8"},
     {"name": "e", "description": "造成魔法伤害并施加魅惑，持续2秒", "detail": [], "cdtime": "12"},
     {"name": "r", "description": "向前突进", "detail": [], "cdtime": "75"},
 ]
 AHRI_ETIKET = {"hasar": [0, 8, 2], "ani": 3, "surekli": 1, "saldiri": 0, "kritik": 0, "dayanik": 0, "menzil": 1,
                "durtme": 1, "iyilesme": "1:I", "hareket": "2:24", "kk": "2 buyule:3", "yapi": {"mid": "ani_buyucu buyu"}}
-AHRI_DOSYA = {"hero": {"mp": "4180000", "mpperlevel": "250000"}, "spells": AHRI_YETENEK}
+AHRI_HERO = {  # resmî dosyadaki yazım: her değer ×10000, yalnız hareket hızı ×100
+    "attack": "520000", "attackperlevel": "36000", "hp": "6300000", "hpperlevel": "1200000", "mp": "4350000",
+    "mpperlevel": "490000", "armor": "340000", "armorperlevel": "45000", "spellblock": "360000", "spellblockperlevel": "12000",
+    "hpregen": "75000", "hpregenperlevel": "6800", "mpregen": "180000", "mpregenperlevel": "11000", "attackspeed": "2000",
+    "attackspeedperlevel": "200", "movespeed": "35500", "growthfix1": "0",
+    **{f"growthfix{n}": str(7400 + 400 * (n - 2)) for n in range(2, 16)}}
+AHRI_DOSYA = {"hero": AHRI_HERO, "spells": AHRI_YETENEK}
 BOS_ETKI = {"esya": {}, "run": {}}
 RUN_METNI = """{{{{{1<noinclude>|WR Rune data</noinclude>}}}|%s|{{{2|}}}
 |path         = Keystone
@@ -270,9 +276,9 @@ class UretTesti(unittest.TestCase):
     def test_sema_etki_ve_gecici(self):
         p, b = self.uret()
         e, r = {x["id"]: x for x in p["esyalar"]}, {x["id"]: x for x in p["runler"]}
-        self.assertEqual(p["sema"], 10)
+        self.assertEqual((p["sema"], len(p["buyume"]), p["herolar"][0]["taban"]["hp"]), (11, 15, [630, 120]))
         self.assertEqual(p["herolar"][0]["kaynak"], "mana")  # resmî dosyada mp > 0
-        (self.klasor / "hero" / "10038.json").write_text(json.dumps({**AHRI_DOSYA, "hero": {"mp": "0", "mpperlevel": "0"}}))
+        (self.klasor / "hero" / "10038.json").write_text(json.dumps({**AHRI_DOSYA, "hero": {**AHRI_HERO, "mp": "0", "mpperlevel": "0"}}))
         self.assertEqual(self.uret()[0]["herolar"][0]["kaynak"], "yok")  # manasız: enerji, can, öfke
         self.assertEqual((e["mortal_reminder"]["etki"], e["mortal_reminder"]["gecici"]), ({"yara": 2, "zirh_del": 2}, True))
         self.assertEqual((e["long_sword"]["etki"], e["long_sword"]["gecici"]), ({}, False))  # ara parça etiketlenmez
