@@ -26,7 +26,6 @@ python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetene
 | Koridor istatistiği (bütün rütbeler) | ry2x/WildRift-Merged-Stats-Data (`heroStats.json`) |
 | Hero resmi, yama sürümü, yeni hero yoklaması | Çin resmî sitesi (`hero_list.js`) |
 | Yetenek metinleri (etiket sinyali; bu metin pakete girmez), taban değerler, yetenek sayıları | Çin resmî sitesi (`hero/<no>.js`) |
-| Taban saldırı hızı | Data Dragon (`attackspeed`, PC değeri; aşağıda "Sayılar") |
 | Yetenek adı, açıklaması ve simgesi (Türkçe) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); adın yazımı Data Dragon `tr_TR` PC adından |
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
 | Eşya: ad, kademe, türler, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
@@ -42,7 +41,7 @@ python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetene
 
 `resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
 
-## Şema (sürüm 11)
+## Şema (sürüm 12)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -70,7 +69,7 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 
 `sayi.py`. Resmî hero dosyasından, her üretimde yeniden okunur; elle yazılmış sayı yoktur.
 
-`taban`: alan → `[seviye 1, seviye başına artış]`: `ad` `hp` `zirh` `direnc` `mana` (manasızda yok) `can_yen` `mana_yen` `hiz` (ek saldırı hızı, yüzde); tek değer: `yuru` (hareket hızı), `hiz_taban` (PC'nin taban saldırı hızı ya da null). Saldırı hızı = `hiz_taban` × (1 + ek yüzde). Dayanağı: bu çarpım heroların çoğunda 0,75 ya da 0,80 çıkıyor (21.12.2026); oyunda ayrıca okunmadı.
+`taban`: alan → `[seviye 1, seviye başına artış]`: `ad` `hp` `zirh` `direnc` `mana` (manasızda yok) `can_yen` `mana_yen` `hiz` (ek saldırı hızı, yüzde); tek değer: `yuru` (hareket hızı). Saldırı hızı = 0,625 × (1 + ek yüzde): taban bütün herolarda 0,625 (oyunda Garen, Vel'Koz, Malphite seviye 1 ve 15'te okundu, 22.12.2026). Can, mana, zırh, direnç, saldırı gücü ve yenilenmeler de oyunda tuttu (oyun küsuratı yukarı yuvarlar); hareket hızı tutmadı: oyun üste ≈ 200 fazla gösteriyor, nedeni okunmadı.
 
 `sayi`: yuva (`I` `1`–`4`) → aşağıdaki alanlar; kademeyle değişmeyen değer tek sayı, değişen dizidir.
 
@@ -202,4 +201,4 @@ Anahtar listelerinin tek yeri burasıdır (betikte `etki.py` `ESYA` ve `RUN`); u
 
 ✗ ayrıca: yeteneklerin %10'undan çoğunun sayısı okunamıyor, taban değer olağan dışı ya da büyüme eğrisi herolarda farklı (kaynak değişti); mühürlü açıklaması kaynakla tutmayan eşya ya da rün; resmî eşya ve rün dosyası yok; resmî açıklamada tanınmayan özellik etiketi (biçim değişti, çıkış 2).
 
-⚠ (okunur; `sayi.json` kalıbı tutmayan yetenek; resmî dosyası ya da taban saldırı hızı olmayan hero; Türkçe metni olmayan ya da kaynağı değişen eşya ve rün; yeteneği sitede eksik hero; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.
+⚠ (okunur; `sayi.json` kalıbı tutmayan yetenek; resmî dosyası olmayan hero; Türkçe metni olmayan ya da kaynağı değişen eşya ve rün; yeteneği sitede eksik hero; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.

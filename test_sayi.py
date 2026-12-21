@@ -171,24 +171,25 @@ class PaketTesti(unittest.TestCase):
         self.k = Path(self.gecici.name)
         (self.k / "hero").mkdir()
 
-    def uygula(self, *dosyalar, hiz=None):
+    def uygula(self, *dosyalar):
         herolar = [{"id": f"H{n}", "no": n} for n in range(len(dosyalar))]
         for h, d in zip(herolar, dosyalar):
             if d:
                 (self.k / "hero" / f"{h['no']}.json").write_text(json.dumps(d))
-        egri, bulgular = sayi.paket_sayilari(herolar, self.k, {"h0": 0.668, "h1": 0.7} if hiz is None else hiz, {})
+        egri, bulgular = sayi.paket_sayilari(herolar, self.k, {})
         return herolar, egri, ["".join(b) for b in bulgular if b[0] != "·"]
 
     def test_alanlar(self):
         (h,), egri, bulgu = self.uygula(AHRI_DOSYA)
-        self.assertEqual((h["taban"]["hiz_taban"], egri[14], bulgu), (0.668, 14, []))
+        self.assertEqual((h["taban"]["hiz"], egri[14], bulgu), ([20, 2], 14, []))
         self.assertEqual(h["sayi"]["1"], {"etki": [{"tur": "gercek", "taban": [40, 145], "oran": {"ap": 0.6}}]})
         self.assertEqual(set(h["sayi"]), set("I1234"))
 
-    def test_dosyasi_ya_da_hizi_olmayan(self):
-        (a, b), _, bulgu = self.uygula(AHRI_DOSYA, None, hiz={})
-        self.assertEqual((a["taban"]["hiz_taban"], b["taban"], b["sayi"]), (None, None, {}))
-        self.assertEqual([x[0] for x in bulgu], ["⚠", "⚠"])
+    def test_dosyasi_olmayan(self):
+        (a, b), _, bulgu = self.uygula(AHRI_DOSYA, None)
+        self.assertEqual((b["taban"], b["sayi"]), (None, {}))
+        self.assertNotIn("hiz_taban", a["taban"])
+        self.assertEqual([x[0] for x in bulgu], ["⚠"])
 
     def test_atlanan_formul_gorunur(self):
         self.assertEqual(sayi.atlanan("获得40%移动速度（40+5%法术强度）。造成60魔法伤害（60+35%法术强度）。"), ["获得40%移动速度（40+5%法术强度）"])

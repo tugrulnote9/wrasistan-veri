@@ -289,13 +289,13 @@ def _herolar(herolar, klasor, elle):
                            for y, b in zip(YUVALAR, ham["spells"])}
 
 
-def paket_sayilari(herolar, klasor, pc_hizi, elle=None):
+def paket_sayilari(herolar, klasor, elle=None):
     """Herolara `taban` ve `sayi` (yuva → sayılar) yazar; (büyüme eğrisi, bulgular) döner (uret.py çağırır)."""
     elle, bulgular, egriler, toplam, eksik, uymayan = oku() if elle is None else elle, [], {}, 0, [], []
     for h in herolar:
         h["taban"], h["sayi"] = None, {}
     for h, ham, yetenekler in _herolar(herolar, klasor, elle):
-        h["taban"] = {**taban(ham["hero"]), "hiz_taban": pc_hizi.get(h["id"].lower())}
+        h["taban"] = taban(ham["hero"])
         h["sayi"] = {y: s for y, (s, _, _) in yetenekler.items()}
         egriler.setdefault(tuple(buyume(ham["hero"])), []).append(h["id"])
         disi = [k for k, (a, u) in SINIR.items() if not a <= h["taban"].get(k, [0])[0] <= u]
@@ -314,9 +314,6 @@ def paket_sayilari(herolar, klasor, pc_hizi, elle=None):
     yok = sorted(h["id"] for h in herolar if not h["taban"])
     if yok:
         bulgular.append(("⚠", f"resmî hero dosyası olmayan {len(yok)}: {', '.join(yok)} (sayısız)"))
-    hizsiz = sorted(h["id"] for h in herolar if h["taban"] and not h["taban"]["hiz_taban"])
-    if hizsiz:
-        bulgular.append(("⚠", f"taban saldırı hızı bilinmeyen {len(hizsiz)}: {', '.join(hizsiz)}"))
     bulgular.append(("·", f"yetenek sayısı: {toplam - len(eksik)}/{toplam} okundu · eksik: {', '.join(eksik) or 'yok'}"
                           f" · görünen sayısı tutmayan: {', '.join(uymayan) or 'yok'}"))
     return list(next(iter(egriler), ())), bulgular
@@ -373,7 +370,7 @@ def main(argv=None):
             return 1
         if g.komut == "ozet":
             return ozet(herolar, g.kaynak, elle, g.hero, g.n)
-        _, bulgular = paket_sayilari(herolar, g.kaynak, {h["id"].lower(): 1 for h in herolar}, elle)
+        _, bulgular = paket_sayilari(herolar, g.kaynak, elle)
     except (OSError, ValueError, KeyError) as hata:
         print(f"SONUÇ: {g.komut} ✗ kaynak okunamadı: {type(hata).__name__}: {hata}")
         return 2
