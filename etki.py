@@ -65,6 +65,10 @@ ANAHTARLAR = {"esya": ESYA, "run": RUN}
 # Metinde geçmeyen, sayısal veriden okunan sinyal (yalnız eşya): özellik ya da sınır grubu.
 OZELLIK = {"zirh_del": ("armpen",), "direnc_del": ("mpen",), "calma": ("lifesteal", "omnivamp"), "takim": ("hsp",)}
 SINIR = {"kilic": "spellblade", "can_simidi": "lifeline", "mana_guc": "tear of the goddess"}
+# Yük biriktiren tamamlanmış eşya: süreyle ya da olayla (öldürme, vuruş) kalıcı büyüyen metin; anlamı README "Biriken eşya".
+BIRIKIR = r"permanent|every \d+ seconds,"
+BIRIKIR_TURLERI = ("zaman", "olay")
+YAN_ALANLAR = ("ek", "iz", "birikir")  # etki anahtarı olmayan alanlar
 ONERI_GUCU = 2  # etiketsiz kaydın sinyalden önerilen etkisi (K-4); pakette `gecici`
 
 
@@ -119,6 +123,8 @@ def sinyaller(tur, metin, kayit=None):
     """Kaydın sinyal adları (sıralı): metindeki sözcükler, eşyada özellik ve sınır grubu da. İz bunun üstünden."""
     kucuk = metin.lower()
     bulunan = {ad for ad, ifade in ANAHTARLAR[tur].items() if re.search(ifade, kucuk)}
+    if tur == "esya" and re.search(BIRIKIR, kucuk):
+        bulunan.add("birikir")
     if tur == "esya" and kayit:
         bulunan |= {ad for ad, ozellikler in OZELLIK.items() if any(kayit["ozellik"].get(o) for o in ozellikler)}
         bulunan |= {ad for ad, grup in SINIR.items() if grup in (s.lower() for s in kayit["sinir"])}
@@ -135,7 +141,7 @@ def kapsamda(esya):
 def coz(tur, ham, sinyal):
     """Elle yazılan kayıt → (etki sözlüğü, hatalar). Sinyali olmayan anahtar hata (ya da gerekçeli `ek`)."""
     hata, ek = [], ham.get("ek", {})
-    etki = {k: v for k, v in ham.items() if k not in ("ek", "iz")}
+    etki = {k: v for k, v in ham.items() if k not in YAN_ALANLAR}
     fazla = sorted(set(etki) - set(ANAHTARLAR[tur]))
     if fazla:
         hata.append(f"bilinmeyen anahtar {fazla}")
@@ -151,6 +157,26 @@ def coz(tur, ham, sinyal):
     elif not all(isinstance(v, str) and v.strip() for v in ek.values()):
         hata.append("ek: her kaydın gerekçesi yazılmalı")
     return {k: v for k, v in etki.items() if k in ANAHTARLAR[tur] and type(v) is int}, hata
+
+
+def birikim(ham, sinyal, metin):
+    """Elle `birikir` → (paket alanı ya da None, hatalar). Biçim: "yok" (sinyali var ama erken almaya değmez) ya da
+    {"tur": "zaman"|"olay", <özellik>: tam yükte kazandırdığı}; her sayı metinde geçmeli."""
+    deger = ham.get("birikir")
+    if "birikir" not in sinyal:
+        return None, [] if deger is None else ["birikir: metinde sinyali yok"]
+    if deger is None:
+        return None, ["birikir: metinde yük sinyali var, alan yazılmamış (zaman, olay ya da yok)"]
+    if deger == "yok":
+        return None, []
+    if not isinstance(deger, dict) or deger.get("tur") not in BIRIKIR_TURLERI:
+        return None, [f"birikir {deger!r}: tur zaman ya da olay olmalı"]
+    ozellik = {k: v for k, v in deger.items() if k != "tur"}
+    hata = [f"birikir {k} {v!r}: pozitif sayı olmalı" for k, v in ozellik.items()
+            if type(v) not in (int, float) or v <= 0]
+    hata = hata or [f"birikir {k} {v}: sayı metinde yok (yama değiştirdiyse düzelt)" for k, v in ozellik.items()
+                    if not re.search(rf"(?<![\d.]){re.escape(str(v))}(?![\d]|\.\d)", metin)]
+    return None if hata and "pozitif" in hata[0] else {"tur": deger["tur"], "ozellik": ozellik}, hata
 
 
 def oneri(tur, sinyal):
@@ -171,6 +197,8 @@ def paket_etkileri(esyalar, runler, metinler, elle=None):
         for x in liste:
             if x["id"] not in kapsam:
                 x["etki"], x["gecici"] = {}, False
+                if tur == "esya":
+                    x["birikir"] = None
                 continue
             sinyal = sinyaller(tur, metinler[tur].get(x["id"], ""), x)
             ham = elle[tur].get(x["id"])
@@ -182,6 +210,10 @@ def paket_etkileri(esyalar, runler, metinler, elle=None):
             x["etki"], hatalar = coz(tur, ham, sinyal)
             x["gecici"] = ham.get("iz") != iz(sinyal)
             bulgu += [("✗", f"etki {x['id']}: {h}") for h in hatalar] if x["id"] in elle[tur] else []
+            if tur == "esya":  # yeni yük ya da değişen sayı günlük işi durdurmaz: geçici kalır, oturumda `denetle` ✗ verir
+                x["birikir"], hatalar = birikim(ham, sinyal, metinler[tur].get(x["id"], ""))
+                x["gecici"] |= bool(hatalar)
+                bulgu += [("⚠", f"etki {x['id']}: {h}") for h in hatalar]
         for kume, neden in ((onerilen, "etiketsiz, sinyalden öneri"), (degisen, "metin sinyali değişti ya da mühürsüz")):
             if kume:
                 bulgu.append(("⚠", f"geçici etkili {len(kume)} {tur} ({neden}): {', '.join(kume)}"))
@@ -266,6 +298,8 @@ def denetle(klasor, muhurlenecek=None):
             etiketli += 1
             sinyal = sinyaller(tur, metinler[tur][ad], kayitlar[tur][ad])
             etki, hatalar = coz(tur, elle[tur][ad], sinyal)
+            if tur == "esya":
+                hatalar += birikim(elle[tur][ad], sinyal, metinler[tur][ad])[1]
             for h in hatalar:
                 print(f"✗ {ad}: {h}")
             hatali += bool(hatalar)

@@ -58,6 +58,45 @@ class CozTesti(unittest.TestCase):
         self.assertEqual(etki.oneri("esya", self.SINYAL), {"yara": 2, "zirh_del": 2})
 
 
+class BirikimTesti(unittest.TestCase):
+    METIN = "Gains 20 bonus health every 15 seconds, stacking up to 150 bonus health and 2.5 mana."
+
+    def test_sinyal_yalniz_kalici_yukte(self):
+        bos = {"ozellik": {}, "sinir": []}
+        self.assertIn("birikir", etki.sinyaller("esya", self.METIN, bos))
+        self.assertIn("birikir", etki.sinyaller("esya", "grant you permanent bonus health", bos))
+        for metin in ("Generates a charge every 3.3 seconds, up to 3 charges.", "stacking up to 5 times for 6 seconds"):
+            self.assertNotIn("birikir", etki.sinyaller("esya", metin, bos))
+        self.assertNotIn("birikir", etki.sinyaller("run", self.METIN))
+
+    def test_cozum_ve_hatalar(self):
+        def coz(deger, sinyal=("birikir",)):
+            return etki.birikim({} if deger is None else {"birikir": deger}, sinyal, self.METIN)
+        self.assertEqual(coz({"tur": "zaman", "hp": 150, "mana": 2.5}),
+                         ({"tur": "zaman", "ozellik": {"hp": 150, "mana": 2.5}}, []))
+        self.assertEqual(coz({"tur": "olay"}), ({"tur": "olay", "ozellik": {}}, []))
+        self.assertEqual(coz("yok"), (None, []))
+        self.assertEqual(coz(None, ()), (None, []))
+        for deger, sinyal, beklenen in ((None, ["birikir"], "alan yazılmamış"), ("yok", [], "sinyali yok"),
+                                        ({"tur": "hep"}, ["birikir"], "tur zaman"), ("zaman", ["birikir"], "tur zaman"),
+                                        ({"tur": "olay", "hp": 0}, ["birikir"], "pozitif"),
+                                        ({"tur": "olay", "hp": 50}, ["birikir"], "sayı metinde yok"),  # 150'nin parçası
+                                        ({"tur": "olay", "mana": 2}, ["birikir"], "sayı metinde yok")):
+            with self.subTest(deger=deger):
+                self.assertIn(beklenen, " | ".join(coz(deger, sinyal)[1]))
+
+    def test_gunluk_uretim_durmaz_gecici_olur(self):
+        def uret(ham):
+            x = {"id": "asa", "kademe": 3, "bot": False, "ozellik": {}, "sinir": []}
+            ham = ham | {"iz": etiket.iz(etki.sinyaller("esya", self.METIN, x))}
+            bulgu = etki.paket_etkileri([x], [], {"esya": {"asa": self.METIN}, "run": {}}, {"esya": {"asa": ham}, "run": {}})
+            return x["birikir"], x["gecici"], [s for s, _ in bulgu]
+        self.assertEqual(uret({"birikir": {"tur": "zaman", "hp": 150}}), ({"tur": "zaman", "ozellik": {"hp": 150}}, False, []))
+        self.assertEqual(uret({}), (None, True, ["⚠"]))
+        self.assertEqual(uret({"birikir": {"tur": "zaman", "hp": 160}}),
+                         ({"tur": "zaman", "ozellik": {"hp": 160}}, True, ["⚠"]))
+
+
 class KomutTesti(unittest.TestCase):
     def setUp(self):
         self.gecici = tempfile.TemporaryDirectory()

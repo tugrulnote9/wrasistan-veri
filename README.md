@@ -38,7 +38,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 
 `resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
 
-## Şema (sürüm 7)
+## Şema (sürüm 8)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -47,7 +47,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 | `sema` | şema sürümü; uygulama tanımadığı sürümü yüklemez |
 | `yama` | oyun yaması (Çin resmî listesi) |
 | `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`), `yetenek` (yuva `I` `1`–`4` → Türkçe ad; aşağıda "Yetenek adları") |
-| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `gecici` |
+| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `birikir` (null ya da `{tur, ozellik}`; aşağıda "Biriken eşya"), `gecici` |
 | `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici` |
 | `istatistik` | koridor → hero id → `[kazanma %, seçilme %, yasak %]` |
 
@@ -105,6 +105,12 @@ Eşya ve rünlerin sayılara sığmayan etkisi (`etki.json`; kayıt başına bir
 Sıra: `etki.py ozet` (etiketsizlerin sinyali ve sade metni) → satır yazılır → `etki.py denetle` → `etki.py muhurle`. Sinyali olmayan anahtar ✗ verir; doğruysa `ek`e gerekçesiyle yazılır (`{"hiz":2,"yakma":1,"ek":{"yakma":"…"}}`). Etkisiz kayıt boş yazılır (`{}`): etiketsizden ayrılır. İz yalnız sinyal kümesi değişince değişir; izi tutmayan ya da etiketsiz kayıt pakette `gecici` olur, etiketsizin etkisi sinyalden önerilir (güç 2).
 
 Güç: 1 yan etki · 2 belirgin ama koşullu ya da kısmi · 3 kaydın kimliği. Kayıt başına en çok 3 anahtar (en belirginler). Özelliğin (`ozellik`) zaten söylediği yinelenmez: düz delme, can çalma yüzdesi, metanet sayıdan okunur.
+
+### Biriken eşya
+
+Yükü eşyanın kendisi biriktiriyor ve büyümesi kalıcıysa `birikir` yazılır: `{"tur":"zaman","hp":150,"mana":300,"ap":40}`. `tur`: `zaman` süreyle dolar, `olay` öldürme, vuruş ya da yetenekle dolar. Öteki alanlar tam yükün kazandırdığı özelliklerdir (üst sınırı yoksa yazılmaz). Yükü önemsizse `"yok"` (The Collector). Sinyali olup alanı olmayan ya da sayısı metinde bulunmayan eşya `denetle`de ✗, günlük üretimde ⚠ ve `gecici`dir. Yükü alt parçası biriktiren eşya (Tear of the Goddess ailesi) yazılmaz: uygulama onu `donusur`, `tarif` ve `sinir`den türetir. Dövüş içinde dolup sönen yük (Black Cleaver) biriken sayılmaz.
+
+### Anahtarlar
 
 | Eşya anahtarı | Anlam |
 |---|---|
