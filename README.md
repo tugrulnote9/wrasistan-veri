@@ -70,7 +70,7 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 - **Sayı metne yazılmaz:** `{n}`, kaynak metindeki n. sayıdır ve paket üretilirken dolar; yamada yalnız sayı değişirse metin kendiliğinden güncel kalır. Metinde kullanılmayan sayı `atla`da açıkça yazılır: unutulan sayı ✗.
 - **Mühür (`iz`):** kaynağın sayılar dışındaki özeti. Anlatım değişince önceki paketin metni `metin_eski` işaretiyle kalır (yeri kayan sayı yanlış yere düşmesin) ve ⚠ çıkar.
 - **Terimler tek:** kaynaktaki terimin karşılığı metinde yoksa ✗ (`TERIM`), oyunun Türkçesinde olmayan yazım ✗ (`YASAK`). Terimin kaynağı Wild Rift'in Türkçe sitesi, yoksa Data Dragon `tr_TR`.
-- **Kaynak:** resmî metin; sayısı boş bırakılmışsa (`{0}`) `"wiki": true` ile wiki metni. Resmî metnin bozuk yeri (Stridebreaker'da 100 sn., Seraph'ın Şefkati'nde kalkanın tabanı) uydurulmaz, sayısı `atla`ya ya da tabansız yazılır.
+- **Kaynak:** resmî metin; sayısı boş bırakılmışsa (`{0}`) `"wiki": true` ile wiki metni. Resmî metnin bozuk yeri (Stridebreaker'da 100 sn.) uydurulmaz, sayısı `atla`ya yazılır; Seraph'ın Şefkati'nin kalkan tabanı (mana) wiki'den ve kullanıcıdan.
 
 Sıra: `metin.py ozet` (çeviri bekleyenlerin kaynağı) → satır dosyası → `metin.py ekle <dosya>` → `uret.py`. Satır: `[w:]id | metin | atlanan sayılar`; ` / ` satır sonu, `w:` wiki kaynağı, sayı değeriyle yazılır (`{12}`), aynı değer birden çoksa kaçıncı olduğu eklenir (`{5#2}`). Örnek: `frozen_heart | {650} birim içindeki rakip şampiyonların saldırı hızını %{25} azaltır.`
 
