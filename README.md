@@ -69,7 +69,7 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 
 `sayi.py`. Resmî hero dosyasından, her üretimde yeniden okunur; elle yazılmış sayı yoktur.
 
-`taban`: alan → `[seviye 1, seviye başına artış]`: `ad` `hp` `zirh` `direnc` `mana` (manasızda yok) `can_yen` `mana_yen` `hiz` (ek saldırı hızı, yüzde); tek değer: `yuru` (hareket hızı). Saldırı hızı = 0,625 × (1 + ek yüzde): taban bütün herolarda 0,625 (oyunda Garen, Vel'Koz, Malphite seviye 1 ve 15'te okundu, 22.12.2026). Can, mana, zırh, direnç, saldırı gücü ve yenilenmeler de oyunda tuttu (oyun küsuratı yukarı yuvarlar); hareket hızı tutmadı: oyun üste ≈ 200 fazla gösteriyor, nedeni okunmadı.
+`taban`: alan → `[seviye 1, seviye başına artış]`: `ad` `hp` `zirh` `direnc` `mana` (manasızda yok) `can_yen` `mana_yen` `hiz` (ek saldırı hızı, yüzde); tek değer: `yuru` (hareket hızı). Saldırı hızı = 0,625 × (1 + ek yüzde): taban bütün herolarda 0,625 (oyunda Garen, Vel'Koz, Malphite seviye 1 ve 15'te okundu, 22.12.2026). Can, mana, zırh, direnç, saldırı gücü ve yenilenmeler de oyunda tuttu (oyun küsuratı yukarı yuvarlar); hareket hızı da tuttu (Garen koridorda 350; üste oyun geçici hız artışıyla ≈ 200 fazla gösterir).
 
 `sayi`: yuva (`I` `1`–`4`) → aşağıdaki alanlar; kademeyle değişmeyen değer tek sayı, değişen dizidir.
 
