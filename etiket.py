@@ -228,7 +228,7 @@ def _onda(agirlik):
 
 
 def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None):
-    """Her heroya `etiket`, `yapi` ve `gecici` ekler; (seviye, ileti) bulgularını döndürür (uret.py çağırır)."""
+    """Her heroya `etiket`, `yapi`, `gecici` ve `kaynak` (`mana` | `yok`, resmî `mp`) ekler; (seviye, ileti) bulgularını döndürür (uret.py çağırır)."""
     elle = oku() if elle is None else elle
     bulgu, onerilen, degisen = [], [], []
     idler = {h["id"] for h in herolar}
@@ -246,6 +246,7 @@ def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None):
         h["etiket"], hatalar = coz(ham, sinyal)
         h["yapi"], yapi_hatalari, uyarilar = yapi_coz(ham, h["koridorlar"], h["roller"], olcu, esya_idleri)
         h["gecici"] = "iz" not in ham or ham["iz"] != iz(sinyal)
+        h["kaynak"] = "mana" if olcu["mana"] else "yok"  # motorda kesin kısıt: manasıza mana eşyası yok
         bulgu += [("✗", f"etiket {h['id']}: {x}") for x in hatalar + yapi_hatalari] if h["id"] in elle else []
         bulgu += [("⚠", f"etiket {h['id']}: {x}") for x in uyarilar]
     for liste, neden in ((onerilen, "etiketsiz, sinyalden öneri"), (degisen, "yetenek sinyali değişti ya da mühürsüz")):
