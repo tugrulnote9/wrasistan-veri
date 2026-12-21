@@ -26,10 +26,11 @@ from pathlib import Path
 import etiket
 import etki
 import lua
+import metin as aciklama
 import resmi
 import yetenek
 
-SEMA = 9
+SEMA = 10
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"
@@ -110,7 +111,7 @@ def indir(klasor):
 
 
 def yetenek_indir(klasor, surum, getir=getir):
-    """Yetenek adları (yetenek.py). Site okunamazsa ya da biçimi değişirse paket durmaz: önceki paketin adları kalır."""
+    """Yetenekler (yetenek.py). Site okunamazsa ya da biçimi değişirse paket durmaz: önceki paketinkiler kalır."""
     pc = json.loads(getir(f"{DD}/cdn/{surum}/data/tr_TR/championFull.json"))["data"]
     (klasor / "dd-yetenek.json").write_text(json.dumps(
         {k.lower(): [h["passive"]["name"], *(s["name"] for s in h["spells"])] for k, h in pc.items()}), encoding="utf-8")
@@ -118,12 +119,12 @@ def yetenek_indir(klasor, surum, getir=getir):
     try:
         yollar = yetenek.adresler(getir(yetenek.SITE + yetenek.LISTE).decode())
         with ThreadPoolExecutor(6) as havuz:
-            adlar = list(havuz.map(lambda y: yetenek.adlar(getir(yetenek.SITE + y).decode()), yollar))
+            sayfalar = list(havuz.map(lambda y: yetenek.yetenekler(getir(yetenek.SITE + y).decode()), yollar))
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as hata:
-        print(f"⚠ yetenek adları okunamadı: {type(hata).__name__}: {hata}")
+        print(f"⚠ yetenekler okunamadı: {type(hata).__name__}: {hata}")
         return
     (klasor / "yetenek.json").write_text(json.dumps(
-        {y.rstrip("/").rsplit("/", 1)[-1]: a for y, a in zip(yollar, adlar)}, ensure_ascii=False), encoding="utf-8")
+        {y.rstrip("/").rsplit("/", 1)[-1]: s for y, s in zip(yollar, sayfalar)}, ensure_ascii=False), encoding="utf-8")
 
 
 def resim_adresleri(dosya_adlari):
@@ -406,7 +407,9 @@ def esya_run(klasor, tr_esya, tr_run):
     return tablo, e, r, bulgular + run_bulgu, run_esleme
 
 
-def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, onceki=None):
+def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinler=None, onceki=None):
+    """onceki: son sağlam paket; kaynağı eksik kalan yetenek ve açıklama oradan sürer."""
+    onceki = onceki or {}
     def j(ad, yoksa=None):
         dosya = klasor / ad
         return yoksa if yoksa is not None and not dosya.exists() else json.loads(dosya.read_text(encoding="utf-8"))
@@ -422,9 +425,14 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, onceki
         "istatistik": istatistik(j("istatistik.json")),
     }
     bulgular = resmi_bulgu + denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
-    bulgular += etki.paket_etkileri(e, r, etki.metinleri_oku(klasor, tablo, e, r), etkiler)
+    wiki = etki.metinleri_oku(klasor, tablo, e, r)
+    bulgular += etki.paket_etkileri(e, r, wiki, etkiler)
+    esya_esleme = resmi.esle(e, tablo, j("resmi-esya.json", {}).get("equipList", ()))
+    kaynak = aciklama.kaynaklar(e, r, esya_esleme, run_esleme, wiki)
+    bulgular += aciklama.uygula(e, "esya", kaynak, metinler, onceki.get("esyalar"))
+    bulgular += aciklama.uygula(r, "run", kaynak, metinler, onceki.get("runler"))
     bulgular += resmi.run_sina(r, run_esleme)
-    bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki)
+    bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki.get("herolar"))
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
                                                     paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})
 
@@ -436,11 +444,12 @@ def _surum_ozutu(dosya):
         return None
 
 
-def _onceki_herolar(dosya):
+def _onceki(dosya):
     try:
-        return json.loads(dosya.read_text(encoding="utf-8"))["herolar"]
-    except (OSError, ValueError, KeyError, TypeError):
+        paket = json.loads(dosya.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
+    return paket if isinstance(paket, dict) else None
 
 
 def main(argv=None):
@@ -452,7 +461,7 @@ def main(argv=None):
     try:
         if g.indir:
             indir(g.kaynak)
-        paket, bulgular = uret(g.kaynak, onceki=_onceki_herolar(g.cikis / "veri.json"))
+        paket, bulgular = uret(g.kaynak, onceki=_onceki(g.cikis / "veri.json"))
     except Exception as hata:  # noqa: BLE001 — kaynak biçimi değişti: paket yazılmaz, son sağlam paket kalır
         print(f"SONUÇ: uret ✗ kaynak okunamadı ya da biçimi değişti: {type(hata).__name__}: {hata}")
         return 2

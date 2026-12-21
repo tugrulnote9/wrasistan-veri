@@ -1,6 +1,6 @@
 # wrasistan-veri
 
-WRAsistan uygulamasının veri paketi: Wild Rift heroları (yetenek ve yapı etiketleriyle), eşyaları (alt eşya ağacı ve etki etiketleriyle), rünleri (etki etiketleriyle) ve koridor istatistiği. Paketi betik üretir ve denetler; üretimde yapay zekâ kullanılmaz (etiketler oturumda elle yazılır, betik yalnız denetler). Uygulama açılışta `paket/surum.json`'a bakar, yeniyse `paket/veri.json`'u indirir; şema ya da denetim tutmazsa elindeki son sağlam paketle sürer.
+WRAsistan uygulamasının veri paketi: Wild Rift heroları (yetenek ve yapı etiketleriyle), eşyaları (alt eşya ağacı ve etki etiketleriyle), rünleri (etki etiketleriyle) ve koridor istatistiği. Paketi betik üretir ve denetler; üretimde yapay zekâ kullanılmaz (etiketler ve çeviriler oturumda elle yazılır, betik yalnız denetler). Uygulama açılışta `paket/surum.json`'a bakar, yeniyse `paket/veri.json`'u indirir; şema ya da denetim tutmazsa elindeki son sağlam paketle sürer.
 
 WRAsistan Riot Games tarafından onaylanmamıştır ve Riot Games'in ya da League of Legends: Wild Rift'in yapımında ya da yönetiminde yer almış kişilerin görüşlerini yansıtmaz. League of Legends: Wild Rift ve Riot Games, Riot Games, Inc.'in ticari markalarıdır.
 
@@ -12,6 +12,7 @@ python3 uret.py                  # indirilmiş kaynaktan yeniden üretir
 python3 -m unittest -q           # testler (ağsız)
 python3 etiket.py ozet|metin|denetle|muhurle   # hero etiketleri (aşağıda "Etiketler")
 python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağıda "Etkiler")
+python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamalarının Türkçesi (aşağıda "Açıklama metinleri")
 ```
 
 Çıkış kodu: 0 paket yazıldı · 1 denetim ✗ (paket yazılmaz) · 2 kaynak okunamadı ya da biçimi değişti. İçerik aynıysa `paket/` dosyalarına dokunulmaz (`· değişmedi`); geçici ağ hatasında indirme yeniden denenir. ⚠ satırları paketi durdurmaz; okunur ve gerekirse `ceviri.json` ya da kaynak düzeltilir.
@@ -23,13 +24,14 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 | Hero adı, Türkçe unvanı, koridorları, rolleri | ry2x/WildRift-Merged-Champion-Data (`data_tr_TR.json`, `is_wr`) |
 | Koridor istatistiği (bütün rütbeler) | ry2x/WildRift-Merged-Stats-Data (`heroStats.json`) |
 | Hero resmi, yama sürümü, yeni hero yoklaması | Çin resmî sitesi (`hero_list.js`) |
-| Yetenek metinleri (etiket sinyali; metin pakete girmez) | Çin resmî sitesi (`hero/<no>.js`) |
-| Yetenek adları (Türkçe) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); yazımı Data Dragon `tr_TR` PC adından |
+| Yetenek metinleri (etiket sinyali; bu metin pakete girmez) | Çin resmî sitesi (`hero/<no>.js`) |
+| Yetenek adı, açıklaması ve simgesi (Türkçe) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); adın yazımı Data Dragon `tr_TR` PC adından |
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
 | Eşya: ad, kademe, türler, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
 | Rün listesi | League of Legends Wiki, `Template:WR rune path infobox/<yol>` |
 | Rün yolu ve yuvası; etki yargısının ikinci tanığı (`attrName`) | Çin resmî sitesi (`rune/rune.js`); eşlemede Data Dragon `zh_CN` PC adları |
-| Eşya ve rün etki metni (etki sinyali; metin pakete girmez) | League of Legends Wiki: eşya modülünün `effects` alanı, `Template:WR Rune data <ad>` |
+| Eşya ve rün açıklaması (Türkçesi `metin.json`) | Çin resmî sitesi (eşyada `description`, ründe `detailInfo`); sayısı boş bırakılmışsa wiki metni |
+| Eşya ve rün etki metni (etki sinyali) | League of Legends Wiki: eşya modülünün `effects` alanı, `Template:WR Rune data <ad>` |
 | Eşya ve rün resimleri | League of Legends Wiki (dosya adresi API'den doğrulanır) |
 | Türkçe eşya ve rün adları | Data Dragon `tr_TR` (son sürüm ve 14.24.1); bulunmayanlar `ceviri.json` |
 | Çapraz denetim (yalnız karşılaştırma, pakete girmez) | Nahilor/WRCalculator- (`items.json`, `runes.json`) |
@@ -38,7 +40,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 
 `resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
 
-## Şema (sürüm 8)
+## Şema (sürüm 10)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -46,9 +48,9 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 |---|---|
 | `sema` | şema sürümü; uygulama tanımadığı sürümü yüklemez |
 | `yama` | oyun yaması (Çin resmî listesi) |
-| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`), `yetenek` (yuva `I` `1`–`4` → Türkçe ad; aşağıda "Yetenek adları") |
-| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `birikir` (null ya da `{tur, ozellik}`; aşağıda "Biriken eşya"), `gecici` |
-| `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici` |
+| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`), `yetenek`, `yetenek_metin`, `yetenek_resim` (yuva `I` `1`–`4` → Türkçe ad, açıklama, simge adresi; aşağıda "Yetenekler") |
+| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `birikir` (null ya da `{tur, ozellik}`; aşağıda "Biriken eşya"), `gecici`, `metin` (Türkçe açıklama, satır başına bir etki; yoksa null) ve `metin_eski` (kaynak anlatım değişti, metin önceki paketten; aşağıda "Açıklama metinleri") |
+| `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici`, `metin`, `metin_eski` |
 | `istatistik` | koridor → hero id → `[kazanma %, seçilme %, yasak %]` |
 
 `surum.json`: `sema`, `yama`, `uretim` (UTC), `sha256` ve `boyut` (`veri.json`'un baytları).
@@ -57,9 +59,20 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 
 Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır grubunun iki yazımından sık olanı esas alınır; kademe 4 eşya tek parçalı tarifindeki eşyanın `donusur`'udur; botun kademesi tarifindeki bottan türer (Boots of Speed 1, ondan yapılan 2, onun yükseltmesi 3).
 
-## Yetenek adları
+## Yetenekler
 
-`yetenek.py`. Wild Rift'in Türkçe sitesindeki hero sayfası beş yuvanın adını oyunun yuva sırasıyla verir (PC'den ayrılan heroda da: Shyvana, Wukong). Site adları büyük harfle yazar: aynı adın PC'deki yazımı alınır, yoksa Türkçe başlık yazımına çevrilir. Site okunamazsa, biçimi değişirse ya da hero sitede eksikse paket durmaz; önceki paketteki ad kalır ve ⚠ çıkar. `+` yuvasının adı yoktur.
+`yetenek.py`. Wild Rift'in Türkçe sitesindeki hero sayfası beş yuvanın adını, açıklamasını ve simgesini oyunun yuva sırasıyla verir (PC'den ayrılan heroda da: Shyvana, Wukong); 143 heronun hepsinde tam (21.12.2026). Site adları büyük harfle yazar: aynı adın PC'deki yazımı alınır, yoksa Türkçe başlık yazımına çevrilir. Açıklama olduğu gibi alınır; yalnız etiket, boş satır ve kaçış artığı temizlenir (sayı taşımaz, yamada bayatlamaz). Site okunamazsa, biçimi değişirse ya da bir alan beş yuvada tam değilse paket durmaz; o alan önceki paketten sürer ve ⚠ çıkar. `+` yuvasının adı yoktur.
+
+## Açıklama metinleri
+
+`metin.py`, `metin.json`: eşya ve rünlerin Türkçe açıklaması. Çeviri oturumda elle yapılır, betik çevirmez; sınar, mühürler ve doldurur. Yalnız özellik veren parçanın açıklaması yoktur.
+
+- **Sayı metne yazılmaz:** `{n}`, kaynak metindeki n. sayıdır ve paket üretilirken dolar; yamada yalnız sayı değişirse metin kendiliğinden güncel kalır. Metinde kullanılmayan sayı `atla`da açıkça yazılır: unutulan sayı ✗.
+- **Mühür (`iz`):** kaynağın sayılar dışındaki özeti. Anlatım değişince önceki paketin metni `metin_eski` işaretiyle kalır (yeri kayan sayı yanlış yere düşmesin) ve ⚠ çıkar.
+- **Terimler tek:** kaynaktaki terimin karşılığı metinde yoksa ✗ (`TERIM`), oyunun Türkçesinde olmayan yazım ✗ (`YASAK`). Terimin kaynağı Wild Rift'in Türkçe sitesi, yoksa Data Dragon `tr_TR`.
+- **Kaynak:** resmî metin; sayısı boş bırakılmışsa (`{0}`) `"wiki": true` ile wiki metni. Resmî metnin bozuk yeri (Stridebreaker'da 100 sn., Seraph'ın Şefkati'nde kalkanın tabanı) uydurulmaz, sayısı `atla`ya ya da tabansız yazılır.
+
+Sıra: `metin.py ozet` (çeviri bekleyenlerin kaynağı) → satır dosyası → `metin.py ekle <dosya>` → `uret.py`. Satır: `[w:]id | metin | atlanan sayılar`; ` / ` satır sonu, `w:` wiki kaynağı, sayı değeriyle yazılır (`{12}`), aynı değer birden çoksa kaçıncı olduğu eklenir (`{5#2}`). Örnek: `frozen_heart | {650} birim içindeki rakip şampiyonların saldırı hızını %{25} azaltır.`
 
 ## Etiketler
 
@@ -162,6 +175,6 @@ Anahtar listelerinin tek yeri burasıdır (betikte `etki.py` `ESYA` ve `RUN`); u
 
 ✗ (paketi durdurur): hero < 130, eşya < 100, rün < 45; yinelenen id ya da eşya adı; tanınmayan koridor ya da rol; unvanı olmayan hero; fiyatı olmayan eşya; tarifte bilinmeyen alt eşya; tarif döngüsü; tanınmayan ya da sayı olmayan özellik; 5'ten az bot; boş rün yuvası; 10'dan az anahtar rün; dönüştüğü eşyası pakette olmayan ya da tabanı olmayan kademe 4 eşya; `etiket.json`'da biçim hatası, sinyalsiz kaynak, ölçüye uymayan gerekçesiz yapı ya da pakette olmayan hero; `etki.json`'da bilinmeyen anahtar, sinyalsiz etki ya da pakette olmayan (kapsam dışı) kayıt.
 
-✗ ayrıca: resmî eşya ve rün dosyası yok; resmî açıklamada tanınmayan özellik etiketi (biçim değişti, çıkış 2).
+✗ ayrıca: mühürlü açıklaması kaynakla tutmayan eşya ya da rün; resmî eşya ve rün dosyası yok; resmî açıklamada tanınmayan özellik etiketi (biçim değişti, çıkış 2).
 
-⚠ (okunur; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.
+⚠ (okunur; Türkçe metni olmayan ya da kaynağı değişen eşya ve rün; yeteneği sitede eksik hero; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.

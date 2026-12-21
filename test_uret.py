@@ -132,8 +132,9 @@ class UretTesti(unittest.TestCase):
     def tearDown(self):
         self.gecici.cleanup()
 
-    def uret(self, etiketler=None, etkiler=None):
-        return uret.uret(self.klasor, resim_bul=sahte_resim, etiketler=etiketler or {}, etkiler=etkiler or BOS_ETKI)
+    def uret(self, etiketler=None, etkiler=None, onceki=None):
+        return uret.uret(self.klasor, resim_bul=sahte_resim, etiketler=etiketler or {}, etkiler=etkiler or BOS_ETKI,
+                         metinler={"esya": {}, "run": {}}, onceki=onceki)
 
     def test_tablolar(self):
         p, _ = self.uret()
@@ -269,7 +270,7 @@ class UretTesti(unittest.TestCase):
     def test_sema_etki_ve_gecici(self):
         p, b = self.uret()
         e, r = {x["id"]: x for x in p["esyalar"]}, {x["id"]: x for x in p["runler"]}
-        self.assertEqual(p["sema"], 9)
+        self.assertEqual(p["sema"], 10)
         self.assertEqual(p["herolar"][0]["kaynak"], "mana")  # resmî dosyada mp > 0
         (self.klasor / "hero" / "10038.json").write_text(json.dumps({**AHRI_DOSYA, "hero": {"mp": "0", "mpperlevel": "0"}}))
         self.assertEqual(self.uret()[0]["herolar"][0]["kaynak"], "yok")  # manasız: enerji, can, öfke
@@ -293,6 +294,14 @@ class UretTesti(unittest.TestCase):
         (self.klasor / "resmi-esya.json").unlink()
         _, b = self.uret()
         self.assertIn(("✗", "resmî eşya ve rün dosyası yok (uret.py --indir)"), b)
+
+    def test_metin_alanlari_ve_onceki_paket(self):
+        onceki = {"herolar": [{"id": "Ahri", "yetenek_metin": {"I": "Eski."}}]}
+        p, b = self.uret(onceki=onceki)
+        self.assertEqual(p["herolar"][0]["yetenek_metin"], {"I": "Eski."})  # site okunamadı: önceki sürer
+        for x in p["esyalar"] + p["runler"]:
+            self.assertEqual((x["metin"], x["metin_eski"]), (None, False), x["id"])
+        self.assertIn("Türkçe metni olmayan", " | ".join(i for _, i in b))
 
     def test_kimlik(self):
         self.assertEqual(uret.kimlik("Legend: Alacrity"), "legend_alacrity")

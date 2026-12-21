@@ -1,5 +1,7 @@
-"""Yetenek adları: Riot'un Wild Rift sitesinin Türkçe hero sayfalarından (README "Yetenek adları"; uret.py kullanır)."""
+"""Yetenek adı, açıklaması ve simgesi: Riot'un Wild Rift sitesinin Türkçe hero sayfalarından (README "Yetenekler";
+uret.py kullanır)."""
 
+import html as html_
 import json
 import re
 
@@ -7,6 +9,7 @@ SITE = "https://wildrift.leagueoflegends.com"
 LISTE = "/tr-tr/champions/"
 # Sayfadaki alt başlık → yetenek yuvası (etiketlerle aynı: I pasif, 1–4).
 YUVALAR = {"PASİF": "I", "1": "1", "2": "2", "3": "3", "ULTİ": "4"}
+ALANLAR = {"ad": "yetenek", "metin": "yetenek_metin", "resim": "yetenek_resim"}  # sayfadaki alan → paketteki alan
 KUCUK = {"ve", "ile", "de", "da"}
 
 
@@ -27,12 +30,26 @@ def adresler(html):
     return yollar
 
 
-def adlar(html):
-    """Hero sayfasından yuva → ad (sitedeki yazımıyla); yetenek bölümü yoksa boş."""
+def temiz(govde):
+    """Açıklama gövdesi sade metin: etiket, boş satır, kaçış artığı ve yineleyen "Ulti" başlığı düşer; satır sonu kalır."""
+    duz = html_.unescape(re.sub(r"<br ?/?>|</p>", "\n", govde).replace("\\n", "\n"))
+    satirlar = [" ".join(x.split()) for x in re.sub(r"<[^>]+>", "", duz).split("\n")]
+    return "\n".join(x for n, x in enumerate(x for x in satirlar if x) if n or x != "Ulti")
+
+
+def yetenekler(html):
+    """Hero sayfasından yuva → {ad (sitedeki yazımıyla), metin, resim}; olmayan alan yazılmaz, bölüm yoksa boş."""
     for b in _sayfa(html):
         if b["type"] == "iconTab":
-            return {YUVALAR[g["content"]["subtitle"]]: (g["content"].get("title") or g["label"]).strip()
-                    for g in b["groups"] if g["content"].get("subtitle") in YUVALAR}
+            sonuc = {}
+            for g in b["groups"]:
+                c = g["content"]
+                if c.get("subtitle") in YUVALAR:
+                    y = {"ad": (c.get("title") or g["label"]).strip(),
+                         "metin": temiz((c.get("description") or {}).get("body") or ""),
+                         "resim": ((g.get("thumbnail") or {}).get("url") or "").split("?")[0]}
+                    sonuc[YUVALAR[c["subtitle"]]] = {k: v for k, v in y.items() if v}
+            return sonuc
     return {}
 
 
@@ -66,16 +83,23 @@ def _sayfasi(hero, site):
 
 
 def uygula(herolar, site, pc=None, onceki=None):
-    """Herolara `yetenek` yazar (yuva → ad). Yazım PC adından gelir (yoksa [baslik]); sitede olmayan heroda önceki
-    paketin adı kalır. Döner: bulgular."""
+    """Herolara `yetenek`, `yetenek_metin` ve `yetenek_resim` yazar (yuva → değer). Adın yazımı PC'den gelir (yoksa
+    [baslik]). Alan beş yuvada tam değilse önceki paketinki kalır. Döner: bulgular."""
     site = {re.sub(r"[^a-z0-9]", "", k.lower()): v for k, v in site.items()}
-    onceki = {h["id"]: h.get("yetenek") or {} for h in onceki or ()}
+    onceki = {h["id"]: h for h in onceki or ()}
     eksik = []
     for h in herolar:
         yazim = {katla(a): a for a in (pc or {}).get(h["id"].lower(), ())}
-        bulunan = {y: yazim.get(katla(a)) or baslik(a) for y, a in _sayfasi(h, site).items()}
-        h["yetenek"] = bulunan if len(bulunan) == len(YUVALAR) else onceki.get(h["id"]) or bulunan
-        if len(bulunan) < len(YUVALAR):
+        sayfa, tam = _sayfasi(h, site), True
+        for alan, hedef in ALANLAR.items():
+            bulunan = {y: v[alan] for y, v in sayfa.items() if alan in v}
+            if alan == "ad":
+                bulunan = {y: yazim.get(katla(a)) or baslik(a) for y, a in bulunan.items()}
+            if len(bulunan) < len(YUVALAR):
+                tam = False
+                bulunan = onceki.get(h["id"], {}).get(hedef) or bulunan
+            h[hedef] = bulunan
+        if not tam:
             eksik.append(h["id"])
-    return [("⚠", f"yetenek adı sitede eksik {len(eksik)}: {', '.join(eksik[:5])}"
-             f"{'…' if len(eksik) > 5 else ''} (önceki paketteki ad kalır)")] if eksik else []
+    return [("⚠", f"yeteneği sitede eksik {len(eksik)}: {', '.join(eksik[:5])}"
+             f"{'…' if len(eksik) > 5 else ''} (önceki paketteki kalır)")] if eksik else []
