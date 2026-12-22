@@ -297,7 +297,7 @@ class UretTesti(unittest.TestCase):
     def test_sema_etki_ve_gecici(self):
         p, b = self.uret()
         e, r = {x["id"]: x for x in p["esyalar"]}, {x["id"]: x for x in p["runler"]}
-        self.assertEqual((p["sema"], len(p["buyume"]), p["herolar"][0]["taban"]["hp"]), (14, 15, [630, 120]))
+        self.assertEqual((p["sema"], len(p["buyume"]), p["herolar"][0]["taban"]["hp"]), (15, 15, [630, 120]))
         self.assertEqual(p["herolar"][0]["kaynak"], "mana")  # resmî dosyada mp > 0
         (self.klasor / "hero" / "10038.json").write_text(json.dumps({**AHRI_DOSYA, "hero": {**AHRI_HERO, "mp": "0", "mpperlevel": "0"}}))
         self.assertEqual(self.uret()[0]["herolar"][0]["kaynak"], "yok")  # manasız: enerji, can, öfke

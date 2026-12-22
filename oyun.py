@@ -19,12 +19,14 @@ DOSYA = Path(__file__).parent / "oyun.json"
 SIMGE = {"can": "Can", "SG": "Saldırı Gücü", "YG": "Yetenek Gücü", "mana": "Mana", "zırh": "Zırh", "BD": "Büyü Direnci"}
 SAYI = re.compile(r"\d+(?:,\d+)?")
 YETENEK = "yetenek"
+TABAN = "taban"  # yama notundan (yama_notu.py yazar)
+HIZ_TABAN = 0.625
 
 
 def oku(dosya=None):
     dosya = dosya or DOSYA
     veri = json.loads(dosya.read_text(encoding="utf-8")) if dosya.exists() else {}
-    return {"yama": veri.get("yama", ""), **{tur: veri.get(tur, {}) for tur in (*metin.TURLER, YETENEK)}}
+    return {"yama": veri.get("yama", ""), **{tur: veri.get(tur, {}) for tur in (*metin.TURLER, YETENEK, TABAN)}}
 
 
 def sade(ham):
@@ -88,6 +90,20 @@ def deger(s, yol):
     return None if kap is None else kap.get(son)
 
 
+def _duzelt(kap, son, eski, yeni):
+    """Kaynağın değeri [eski] ise [yeni]yi yazar (null: siler). Döner: yazdı mı; None: kaynak başka bir değere geçmiş."""
+    simdi = None if kap is None else kap.get(son)
+    if simdi == yeni:  # kaynak yetişmiş
+        return False
+    if kap is None or simdi != eski:
+        return None
+    if yeni is None:
+        del kap[son]
+    else:
+        kap[son] = yeni
+    return yeni is not None
+
+
 def yetenek_uygula(hero, sayi, ad, okunan=None):
     """Heronun yetenek sayılarına (`sayi`: yuva → sayılar) ve adlarına oyundakini yazar. Kayıt: yuva → alan → [okuma
     günündeki kaynak, oyundaki]; null: yok. Kaynak artık başka bir değer yazıyorsa oyundaki düşer.
@@ -96,16 +112,10 @@ def yetenek_uygula(hero, sayi, ad, okunan=None):
     for yuva, alanlar in (okunan or oku())[YETENEK].get(hero, {}).items():
         for yol, (eski, yeni) in alanlar.items():
             kap, son = (ad, yuva) if yol == "ad" else _yer(sayi.get(yuva, {}), yol)
-            simdi = None if kap is None else kap.get(son)
-            if simdi == yeni:  # kaynak yetişmiş
-                continue
-            if kap is None or simdi != eski:
-                dusen.append(f"{hero} {yuva} {yol} {eski} → {simdi}")
-            elif yeni is None:
-                del kap[son]
-            else:
-                kap[son] = yeni
-                duzelen += 1
+            yazdi = _duzelt(kap, son, eski, yeni)
+            duzelen += bool(yazdi)
+            if yazdi is None:
+                dusen.append(f"{hero} {yuva} {yol} {eski} → {None if kap is None else kap.get(son)}")
     return dusen, duzelen
 
 
@@ -116,6 +126,30 @@ def yetenekler_uygula(herolar, okunan=None):
         dusen, duzelen = dusen + d, duzelen + n
     return ([("⚠", f"oyunda okunandan sonra kaynağı değişen {len(dusen)} yetenek değeri: {', '.join(dusen)} (oyunda yeniden okunur)")]
             if dusen else []) + ([("·", f"oyundan düzeltilen {duzelen} yetenek değeri")] if duzelen else [])
+
+
+# ── taban değer ──────────────────────────────────────────────────────────
+
+def taban_uygula(herolar, menziller, okunan=None):
+    """Yama notunun düzelttiği taban değerleri yazar. Kayıt: hero → alan → [kaynak, nottaki]; `menzil` wiki tablosuna
+    ([menziller]: resmî no → {"v": saldırı menzili}) yazılır ki menzil.py ondan sürsün. Kaynak artık başka bir değer
+    yazıyorsa nottaki düşer. Notlarda taban saldırı hızı olmayan heroda oyunun en yaygın değeri kalır."""
+    okunan, dusen, duzelen, hizsiz = (okunan or oku())[TABAN], [], 0, []
+    for h in herolar:
+        for alan, (eski, yeni) in okunan.get(h["id"], {}).items():
+            kap, son = (menziller.get(str(h["no"])), "v") if alan == "menzil" else (h["taban"], alan)
+            if alan == "menzil" and not kap:  # wiki okunamadı: önceki paketin menzili sürer
+                continue
+            yazdi = _duzelt(kap, son, eski, yeni)
+            duzelen += bool(yazdi)
+            if yazdi is None:
+                dusen.append(f"{h['id']} {alan} {eski} → {None if kap is None else kap.get(son)}")
+        if h["taban"] and "hiz_taban" not in h["taban"]:
+            h["taban"]["hiz_taban"] = HIZ_TABAN
+            hizsiz.append(h["id"])
+    return ([("⚠", f"yama notundan sonra kaynağı değişen {len(dusen)} taban değer: {', '.join(dusen)} (yama_notu.py yeniden)")]
+            if dusen else []) + ([("⚠", f"taban saldırı hızı bilinmeyen {len(hizsiz)} hero {HIZ_TABAN} sayıldı: {', '.join(hizsiz)}")]
+                                 if hizsiz else []) + ([("·", f"yama notundan düzeltilen {duzelen} taban değer")] if duzelen else [])
 
 
 # ── al ───────────────────────────────────────────────────────────────────
@@ -149,7 +183,7 @@ def bagla(yazi, kaynak, eski=""):
 def al(dosya, yama, esyalar, kaynak, elle):
     """Okuma dosyası: {"esyalar": [{id, fiyat, ozellik, metin}], "runler": [{id, metin}]}. `esyalar`: kaynağın ham değerleri."""
     ham, bulgu = json.loads(dosya.read_text(encoding="utf-8")), []
-    sonuc = {"yama": yama, "esya": {}, "run": {}, YETENEK: oku()[YETENEK]}  # yetenek bu dosyayla gelmez, kalır
+    sonuc = {"yama": yama, "esya": {}, "run": {}, **{b: oku()[b] for b in (YETENEK, TABAN)}}  # bu ikisi bu dosyayla gelmez, kalır
     paket = {x["id"]: x for x in esyalar}
     for tur, liste in (("esya", ham["esyalar"]), ("run", ham["runler"])):
         for x in liste:
@@ -181,7 +215,7 @@ def yaz(veri):
     def bolum(tur):
         return f' "{tur}": {{\n' + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
                                              for k, v in sorted(veri[tur].items())) + "\n }"
-    DOSYA.write_text(f'{{\n "yama": {json.dumps(veri["yama"])},\n' + ",\n".join(map(bolum, (*metin.TURLER, YETENEK))) + "\n}\n", encoding="utf-8")
+    DOSYA.write_text(f'{{\n "yama": {json.dumps(veri["yama"])},\n' + ",\n".join(map(bolum, (*metin.TURLER, YETENEK, TABAN))) + "\n}\n", encoding="utf-8")
 
 
 # ── denetle ──────────────────────────────────────────────────────────────
@@ -212,6 +246,12 @@ def farklar(paket, okunan):
                 var = h["yetenek"].get(yuva) if yol == "ad" else deger(h["sayi"].get(yuva, {}), yol)
                 if var != oyunda:
                     yield f"{i} {yuva} {yol}: oyunda {oyunda}, pakette {var}"
+    for i, alanlar in sorted(okunan[TABAN].items()):
+        h = herolar.get(i, {"taban": {}, "menzil": {}})
+        for alan, (_, notta) in alanlar.items():
+            var = h["menzil"].get("v") if alan == "menzil" else h["taban"].get(alan)
+            if var != notta:
+                yield f"{i} {alan}: notta {notta}, pakette {var}"
 
 
 def denetle(paket, okunan):
@@ -219,7 +259,8 @@ def denetle(paket, okunan):
     fark, yeni_yama = list(farklar(paket, okunan)), paket["yama"] != okunan["yama"]
     for f in fark:
         print("⚠" if yeni_yama else "✗", f)
-    toplam = len(okunan["esya"]) + len(okunan["run"]) + sum(len(a) for y in okunan[YETENEK].values() for a in y.values())
+    toplam = len(okunan["esya"]) + len(okunan["run"]) + sum(len(a) for y in okunan[YETENEK].values() for a in y.values()) + sum(
+        map(len, okunan[TABAN].values()))
     print(f"SONUÇ: denetle {'✗' if fark and not yeni_yama else '✓'} {toplam} kayıt · fark {len(fark)} · okunan yama "
           f"{okunan['yama']}, paket {paket['yama']}")
     return 1 if fark and not yeni_yama else 0

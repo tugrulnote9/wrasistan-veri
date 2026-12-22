@@ -34,7 +34,7 @@ import resmi
 import sayi
 import yetenek
 
-SEMA = 14
+SEMA = 15
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"
@@ -497,9 +497,10 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
         bulgular += pasif.uygula(liste, tur, kaynak, pasifler, metinler, onceki.get(alan))
     bulgular += resmi.run_sina(r, run_esleme)
     bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki.get("herolar"))
-    bulgular += menzil.uygula(paket["herolar"], j("menzil.json", {}), j("dd-menzil.json", {}), onceki.get("herolar"))
     paket["buyume"], sayi_bulgu = sayi.paket_sayilari(paket["herolar"], klasor)
-    bulgular += sayi_bulgu + oyun.yetenekler_uygula(paket["herolar"])
+    menziller = j("menzil.json", {})
+    bulgular += sayi_bulgu + oyun.taban_uygula(paket["herolar"], menziller) + oyun.yetenekler_uygula(paket["herolar"])
+    bulgular += menzil.uygula(paket["herolar"], menziller, j("dd-menzil.json", {}), onceki.get("herolar"))
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
                                                     paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})
 

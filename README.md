@@ -15,6 +15,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 python3 ad_ara.py [AD…]                        # Türkçe adı bulunmayanı resmî yama notlarında arar (ağ ister)
 python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamalarının Türkçesi (aşağıda "Açıklama metinleri")
 python3 pasif.py ozet|ekle|denetle             # eşya ve rün pasiflerinin sayısı (aşağıda "Pasifler")
+python3 yama_notu.py  # resmî yama notlarından eskimiş taban değerler ve taban saldırı hızı (aşağıda "Yama notundan taban değer")
 python3 oyun.py al DOSYA --yama 7.3 | denetle  # oyunun ekranından okunan değerler (aşağıda "Oyundan okunan değerler")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
 python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı")
@@ -35,6 +36,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
 | Eşya ve rün: oyunun ekranından okunan değer ve metin (hepsinin önünde) | `oyun.json` (kullanıcının oyun videosu, yama 7.3, 22.12.2026) |
 | Hero yeteneği: oyunun ekranından okunup kaynağı düzelten bekleme, bedel, oran ve ad | `oyun.json` `yetenek` (aynı gün, 144 hero, 731 yetenek) |
+| Heronun taban saldırı hızı ve resmî dosyanın geride kaldığı taban değerleri | `oyun.json` `taban` (resmî Türkçe yama notları, `yama_notu.py`) |
 | Eşya: ad, kademe, türler, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
 | Rün listesi | League of Legends Wiki, `Template:WR rune path infobox/<yol>` |
 | Rün yolu ve yuvası; etki yargısının ikinci tanığı (`attrName`) | Çin resmî sitesi (`rune/rune.js`); eşlemede Data Dragon `zh_CN` PC adları |
@@ -59,7 +61,15 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 - **`al`** okuma dosyasını (`{"esyalar":[{id,fiyat,ozellik,metin}],"runler":[{id,metin}]}`) alır, sayıları kaynağa bağlar (`bagla`: değer, sonra birim, sonra eldeki sıra). Bağlanamayan sayı ✗: `duzelt` ya da `ek` yazılır, `al` yinelenir.
 - **`denetle`** paketi okumayla karşılaştırır: aynı yamada her fark ✗. Paket yeni yamaya geçmişse farklar ⚠: yeniden okunacakların listesi.
 
-## Şema (sürüm 14)
+## Yama notundan taban değer
+
+`yama_notu.py` (WRAsistan K-59). Resmî hero dosyası küçük yamaların gerisinde kalır ve taban saldırı hızını hiç yazmaz; ikisi de yamanın resmî Türkçe notlarından (7.3, 7.3a…) gelir. Komut elle çalışır, `oyun.json`'un `taban` bölümünü baştan kurar: hero → alan → `[kaynak, nottaki]` (`{"Irelia":{"ad":[[58,4.55],[62,4.55]],"hiz_taban":[null,0.656]}}`); `menzil` wiki'nin saldırı menzilini düzeltir.
+
+- **Okuma:** yalnız hero adının altındaki "Taban Nitelikler" bölümü; satır adı `ALAN` tablosundadır. Notun kendi yazım yanlışı `YAZIM`'dadır.
+- **Güvenli yazım:** kaynak notun son değerindeyse iş yoktur; eski ya da ara değerindeyse son değer yazılır; hiçbiri değilse dokunulmaz, "bakılacak" çıkar. Paket üretilirken kaynak kayıttaki değerden ayrılırsa nottaki düşer, ⚠ çıkar: komut yeniden çalıştırılır.
+- **Notlarda taban saldırı hızı olmayan hero** (7.3h'de Hwei, Rek'Sai, Sylas) 0,625 sayılır, ⚠ çıkar.
+
+## Şema (sürüm 15)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -85,9 +95,9 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 
 ## Sayılar
 
-`sayi.py`. Resmî hero dosyasından, her üretimde yeniden okunur; elle yazılmış sayı yoktur.
+`sayi.py`. Resmî hero dosyasından, her üretimde yeniden okunur; elle yazılmış sayı yoktur. Taban değerin düzeltmesi: "Yama notundan taban değer".
 
-`taban`: alan → `[seviye 1, seviye başına artış]`: `ad` `hp` `zirh` `direnc` `mana` (manasızda yok) `can_yen` `mana_yen` `hiz` (ek saldırı hızı, yüzde); tek değer: `yuru` (hareket hızı). Saldırı hızı = 0,625 × (1 + ek yüzde): taban bütün herolarda 0,625 (oyunda Garen, Vel'Koz, Malphite seviye 1 ve 15'te okundu, 22.12.2026). Can, mana, zırh, direnç, saldırı gücü ve yenilenmeler de oyunda tuttu (oyun küsuratı yukarı yuvarlar); hareket hızı da tuttu (Garen koridorda 350; üste oyun geçici hız artışıyla ≈ 200 fazla gösterir).
+`taban`: alan → `[seviye 1, seviye başına artış]`: `ad` `hp` `zirh` `direnc` `mana` (manasızda yok) `can_yen` `mana_yen` `hiz` (ek saldırı hızı, yüzde); tek değer: `yuru` (hareket hızı), `hiz_taban` (taban saldırı hızı). Saldırı hızı = `hiz_taban` × (1 + ek yüzde): eşyadan gelen ek de aynı tabanla çarpılır. Taban heroya özgüdür ve yama notundan gelir; oyunda Garen, Vel'Koz, Malphite ve Maokai seviye 1 ve 15'te birebir tuttu (22.12.2026). Can, mana, zırh, direnç, saldırı gücü ve yenilenmeler de oyunda tuttu (oyun küsuratı yukarı yuvarlar); hareket hızı da tuttu (Garen koridorda 350; üste oyun geçici hız artışıyla ≈ 200 fazla gösterir).
 
 `sayi`: yuva (`I` `1`–`4`) → aşağıdaki alanlar; kademeyle değişmeyen değer tek sayı, değişen dizidir.
 

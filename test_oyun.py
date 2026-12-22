@@ -122,7 +122,38 @@ class YetenekTesti(unittest.TestCase):
     def test_denetle_farki_bulur(self):
         paket = {"esyalar": [], "runler": [], "herolar": [{"id": "Vex", "sayi": {"1": {"cd": 7}}, "yetenek": {"1": "Eski"}}]}
         okunan = {"esya": {}, "run": {}, "yetenek": {"Vex": {"1": {"cd": [7, 6.5], "ad": ["Eski", "Eski"]}}, "Yok": {"2": {"cd": [1, 2]}}}}
-        self.assertEqual(list(oyun.farklar(paket, okunan)), ["Vex 1 cd: oyunda 6.5, pakette 7", "Yok 2 cd: oyunda 2, pakette None"])
+        self.assertEqual(list(oyun.farklar(paket, {**okunan, "taban": {}})), ["Vex 1 cd: oyunda 6.5, pakette 7", "Yok 2 cd: oyunda 2, pakette None"])
+
+
+class TabanTesti(unittest.TestCase):
+    KAYIT = {"taban": {"Vex": {"hp": [[600, 120], [630, 120]], "hiz_taban": [None, 0.658], "menzil": [545, 575]}}}
+
+    def dene(self, hp, menziller=None, kayit=None):
+        h = {"id": "Vex", "no": 7, "taban": {"hp": hp}}
+        menziller = {"7": {"v": 545}} if menziller is None else menziller
+        return h["taban"], menziller, oyun.taban_uygula([h], menziller, kayit or self.KAYIT)
+
+    def test_nottaki_yazilir(self):
+        t, m, bulgu = self.dene([600, 120])
+        self.assertEqual((t, m), ({"hp": [630, 120], "hiz_taban": 0.658}, {"7": {"v": 575}}))
+        self.assertEqual([s for s, _ in bulgu], ["·"])
+
+    def test_kaynak_degisince_nottaki_duser_yetisince_susar(self):
+        t, _, bulgu = self.dene([610, 120])
+        self.assertEqual((t["hp"], bulgu[0][0]), ([610, 120], "⚠"))
+        self.assertIn("Vex hp [600, 120] → [610, 120]", bulgu[0][1])
+        self.assertEqual([s for s, _ in self.dene([630, 120])[2]], ["·"])
+
+    def test_menzili_okunamayan_ve_hizi_bilinmeyen(self):
+        self.assertEqual([s for s, _ in self.dene([600, 120], {})[2]], ["·"])
+        t, _, bulgu = self.dene([600, 120], kayit={"taban": {}})
+        self.assertEqual((t["hiz_taban"], [s for s, _ in bulgu]), (0.625, ["⚠"]))
+        self.assertIn("Vex", bulgu[0][1])
+
+    def test_denetle_farki_bulur(self):
+        paket = {"esyalar": [], "runler": [], "herolar": [{"id": "Vex", "taban": {"hp": [630, 120], "hiz_taban": 0.625}, "menzil": {"v": 575}}]}
+        self.assertEqual(list(oyun.farklar(paket, {"esya": {}, "run": {}, "yetenek": {}, **self.KAYIT})), ["Vex hiz_taban: notta 0.658, pakette 0.625"])
+
 
 if __name__ == "__main__":
     unittest.main()
