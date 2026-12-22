@@ -1,6 +1,6 @@
 {
  "_not": "ddragon'da bulunmayan Türkçe adlar (WR'ye özgü eşya ve rünler). esya/run: İngilizce ad → oyundaki Türkçe ad; Türkçede aynı kalan ad kendisine eşlenir. pc_adi: WR adı → PC'deki İngilizce adı. Yalnız oyunda görülen ad yazılır, tahmin yazılmaz.",
- "esya": {},
+ "esya": {"Infinity Orb": "Ebedi Küre", "Oceanid's Trident": "Okyanus Zıpkını"},
  "run": {},
  "pc_adi": {"Aery": "Summon Aery"}
 }
