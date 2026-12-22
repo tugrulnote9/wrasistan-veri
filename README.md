@@ -14,6 +14,7 @@ python3 etiket.py ozet|metin|denetle|muhurle   # hero etiketleri (aşağıda "Et
 python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağıda "Etkiler")
 python3 ad_ara.py [AD…]                        # Türkçe adı bulunmayanı resmî yama notlarında arar (ağ ister)
 python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamalarının Türkçesi (aşağıda "Açıklama metinleri")
+python3 pasif.py ozet|ekle|denetle             # eşya ve rün pasiflerinin sayısı (aşağıda "Pasifler")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
 python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı")
 ```
@@ -29,6 +30,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | Hero resmi, yama sürümü, yeni hero yoklaması | Çin resmî sitesi (`hero_list.js`) |
 | Yetenek metinleri (etiket sinyali; bu metin pakete girmez), taban değerler, yetenek sayıları | Çin resmî sitesi (`hero/<no>.js`) |
 | Yetenek adı, açıklaması ve simgesi (Türkçe) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); adın yazımı Data Dragon `tr_TR` PC adından |
+| Temel saldırı ve yetenek menzili | League of Legends Wiki (`Module:ChampionDataWR/data`, `Template:WR Data <hero>/<yuva>`); eksiği Data Dragon |
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
 | Eşya: ad, kademe, türler, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
 | Rün listesi | League of Legends Wiki, `Template:WR rune path infobox/<yol>` |
@@ -52,9 +54,9 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | `sema` | şema sürümü; uygulama tanımadığı sürümü yüklemez |
 | `yama` | oyun yaması (Çin resmî listesi) |
 | `buyume` | 15 sayı: seviye n değeri = taban + artış × `buyume[n−1]` (bütün herolarda aynı; 0 … 14) |
-| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`), `yetenek`, `yetenek_metin`, `yetenek_resim` (yuva `I` `1`–`4` → Türkçe ad, açıklama, simge adresi; aşağıda "Yetenekler"), `taban` (ya da null) ve `sayi` (aşağıda "Sayılar") |
-| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`; hasar türü özellikten gelir, hasar özelliği yoksa wiki menüsünden), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `birikir` (null ya da `{tur, ozellik}`; aşağıda "Biriken eşya"), `gecici`, `metin` (Türkçe açıklama, satır başına bir etki; yoksa null) ve `metin_eski` (kaynak anlatım değişti, metin önceki paketten; aşağıda "Açıklama metinleri") |
-| `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici`, `metin`, `metin_eski` |
+| `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`), `yetenek`, `yetenek_metin`, `yetenek_resim` (yuva `I` `1`–`4` → Türkçe ad, açıklama, simge adresi; aşağıda "Yetenekler"), `taban` (ya da null) ve `sayi` (aşağıda "Sayılar"), `menzil` (aşağıda "Menzil") |
+| `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`; hasar türü özellikten gelir, hasar özelliği yoksa wiki menüsünden), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `birikir` (null ya da `{tur, ozellik}`; aşağıda "Biriken eşya"), `gecici`, `metin` (Türkçe açıklama, satır başına bir etki; yoksa null) ve `metin_eski` (kaynak anlatım değişti, metin önceki paketten; aşağıda "Açıklama metinleri"), `pasif[]` (aşağıda "Pasifler"; alanlar `tur` `kim` `taban` `oran` `olcu` `kat` `tetik` `n` `pencere` `cd` `sure` `birikim`) |
+| `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici`, `metin`, `metin_eski`, `pasif[]` |
 | `istatistik` | koridor → hero id → `[kazanma %, seçilme %, yasak %]` |
 
 `surum.json`: `sema`, `yama`, `uretim` (UTC), `sha256` ve `boyut` (`veri.json`'un baytları).
@@ -118,6 +120,44 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 - **Kaynak:** resmî metin; sayısı boş bırakılmışsa (`{0}`) `"wiki": true` ile wiki metni. Resmî metnin bozuk yeri (Stridebreaker'da 100 sn.) uydurulmaz, sayısı `atla`ya yazılır; Seraph'ın Şefkati'nin kalkan tabanı (mana) wiki'den ve kullanıcıdan.
 
 Sıra: `metin.py ozet` (çeviri bekleyenlerin kaynağı) → satır dosyası → `metin.py ekle <dosya>` → `uret.py`. Satır: `[w:]id | metin | atlanan sayılar`; ` / ` satır sonu, `w:` wiki kaynağı, sayı değeriyle yazılır (`{12}`), aynı değer birden çoksa kaçıncı olduğu eklenir (`{5#2}`). Örnek: `frozen_heart | {650} birim içindeki rakip şampiyonların saldırı hızını %{25} azaltır.`
+
+## Pasifler
+
+`pasif.py`, `pasif.json`: bitmiş eşyaların, botların ve rünlerin pasifinin sayısı. Açıklamanın (`metin.json`) **her satırı** ya hesaba girer ya da nedeniyle dışarıda kalır; satırı eksik kayıt ✗, yargısız kayıt ⚠: hiçbir pasif sessizce atlanmaz. Sayı `{n}` ile kaynaktan gelir (yamada kendiliğinden güncellenir), çıplak sayı yargıdır. Mühür (`iz`) anlatım değişince kırılır; kayıt önceki paketin pasifiyle sürer ve ⚠ çıkar. Paketteki sıra yazım sırasıdır; satır yapısı pakete girmez.
+
+Yazım: `[kim:]tür değer [*kat] [@tetik[:n[:pencere]][/bekleme[-son]]] [~süre] [birikim]`, satırda birden çoksa ` ; ` ile. Örnek: `buyu {80}+{9#1}ap @yetenek/{9#2}`.
+
+| Parça | Değer |
+|---|---|
+| `kim` | `y` yakın dövüşçüye, `m` menzilliye, `f` fiziksel, `b` büyü ölçekliye |
+| tür: özellik | `ad` `ap` `hp` `zirh` `direnc` `mana` `as` `ah` `ah_temel` `ah_ulti` `krit` `hsp` `calma` (mutlak sömürü) `kritik_hasari` (kritik vuruşun yüzdesi, 230) |
+| tür: hasar | `fiz` `buyu` `gercek` `uyum` (değişken hasar) |
+| tür: can | `iyi` `kalkan` `kalkan_fiz` `kalkan_buyu` (yalnız o türü soğuran) |
+| tür: çarpan | `artis` (bütün hasarım) `artis_buyu` `artis_yetenek` `artis_saldiri` `artis_ulti` · `kir_zirh` `kir_direnc` (%) `kir_direnc_duz` · `azalt` `azalt_saldiri` `azalt_kritik` (alınan hasar) `kes_as` (rakibin saldırı hızı) |
+| tür: öteki | `ulas` (yaklaştırdığı birim) · `durgun` (hasar almadığı sn.) |
+| değer | taban ya da seviye 1–15 aralığı (`{60}-{210}`), `+` ile ölçekler (`{9}ap`: yüzde 9'u; `ad` `ad_ek` `ad_taban` `ap` `hp` `hp_ek` `hp_taban` `zirh` `zirh_ek` `direnc` `direnc_ek` `mana` `kritik`); `{7}%azami`: hedefin canının yüzdesi (`azami` `simdiki` `eksik` `oz_azami` `oz_eksik`) |
+| `birikim` | maç boyunca biriken en çok değer: uygulama ölçü anındaki payını sayar |
+
+| Tetik | Ne zaman |
+|---|---|
+| (yok) | dövüş boyunca |
+| `saldiri` `yetenek` `isabet` `[:n]` | temel saldırıda · hasar veren yetenekte · ikisinde; n'de bir |
+| `kilic` `ulti` `kk` `atilma` `destek` | yetenekten sonraki saldırıda · ultide · kendi sert kontrolünde · kendi atılmasında · takım arkadaşına iyileştirme ya da kalkanda |
+| `aktif` `bir` `az` `oldur` | kullanınca · dövüşte bir kez · kendi canı azalınca · alt edilmeye katılınca |
+| `darbe` `vurulunca` | hasar alınca · her rakip temel saldırısında |
+| `sn[:n]` `yak:n` | n saniyede bir · yeteneğin n saniyelik yanmasının her saniyesi |
+| `dol:n` `dolu:n` `yigin:n` | n saniyede dolarak artan · n saniye dolunca başlayan · n vuruşta dolarak artan |
+| `esik:n:pencere` | pencere saniyede hedefin canının %n'i kadar hasar verebilen |
+| `hedef_alt:n` `hedef_ust:n` `oz_alt:n` `oz_ust:n` | hedefin ya da kendi canı %n'in altında · üstünde |
+| `uzak:n` `hedef_can:n` | n birimden uzaktan vuran yetenekle · hedefin ek canına oranla (n'de tam) |
+
+Hesaba girmeyen satır `-neden` yazılır: etkisi `etki`de sayılanlar (`yara` `kalkan_kir` `buyu_kalkani` `arin` `yavaslat` `takim` `metanet` `hareket` `gorus` `mana`), ölçü dövüşünün dışındakiler (`altin` `menzil` `sihirdar` `yenilenme` `orman` `kule` `yan`: yalnız yan hedefe), `sinir` (birlikte alınmama) ve `bagli` (öteki satırda sayıldı).
+
+Sıra: `pasif.py ozet` (yargı bekleyenlerin kaynağı ve açıklaması) → satır dosyası (`id | satır | satır`, sayı değeriyle: `{12}`, `{5#2}`) → `pasif.py ekle <dosya>` → `uret.py`.
+
+## Menzil
+
+`menzil.py`. `menzil`: `v` temel saldırının, `1`–`4` yeteneğin ulaştığı uzaklık (oyun birimi; 25000 bütün harita). Resmî dosyada menzil yok. Sıra: wiki'nin yetenek şablonu (`range`, `target range`), Data Dragon'un PC menzili, wiki'nin etki yarıçapı, temel saldırı menzili. PC'nin 3000 ve üstü sayısı çoğu kez "menzilsiz" demektir: yalnız menzilli heronun ultisinde alınır. **Görüş:** PC menzili Wild Rift'inkine yakındır, birebir değildir (Annie'nin temel saldırısı PC'de 625, burada 550).
 
 ## Etiketler
 
@@ -222,4 +262,4 @@ Anahtar listelerinin tek yeri burasıdır (betikte `etki.py` `ESYA` ve `RUN`); u
 
 ✗ ayrıca: yeteneklerin %10'undan çoğunun sayısı okunamıyor, taban değer olağan dışı ya da büyüme eğrisi herolarda farklı (kaynak değişti); mühürlü açıklaması kaynakla tutmayan eşya ya da rün; resmî eşya ve rün dosyası yok; resmî açıklamada tanınmayan özellik etiketi (biçim değişti, çıkış 2).
 
-⚠ (okunur; `sayi.json` kalıbı tutmayan yetenek; kullanım sayısı yargısı bekleyen ya da metni değişen yetenek; resmî dosyası olmayan hero; Türkçe metni olmayan ya da kaynağı değişen eşya ve rün; yeteneği sitede eksik hero; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.
+⚠ (okunur; pasif yargısı bekleyen ya da anlatımı değişen eşya ve rün; menzili bilinmeyen hero; `sayi.json` kalıbı tutmayan yetenek; kullanım sayısı yargısı bekleyen ya da metni değişen yetenek; resmî dosyası olmayan hero; Türkçe metni olmayan ya da kaynağı değişen eşya ve rün; yeteneği sitede eksik hero; çapraz kaynağın bilinen eskimiş kayıtları `CAPRAZ_ESKI`'de susturulur): Çin listesinde olup pakette olmayan hero (yeni hero); resmi olmayan hero, eşya ya da rün; Türkçe adı bulunamayan eşya ya da rün; çapraz kaynakla ad farkı; istatistikte pakette olmayan hero; geçici etiketli herolar; geçici etkili eşya ve rünler; pakette olmayan imza eşyası; resmî karşılığı bulunamayan eşya ya da rün (wiki değeri kalır); resmîde olup pakette olmayan eşya ya da rün; resmî açıklama ile sayı alanının ayrışması; resmî rün yerinin wiki'den farkı; resmî rün etiketinin beklediği etkinin yokluğu.

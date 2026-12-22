@@ -26,7 +26,9 @@ from pathlib import Path
 import etiket
 import etki
 import lua
+import menzil
 import metin as aciklama
+import pasif
 import resmi
 import sayi
 import yetenek
@@ -103,6 +105,7 @@ def indir(klasor):
         for no, veri in zip(nolar, havuz.map(lambda no: getir(f"{CIN}/hero/{no}.js"), nolar)):
             (klasor / "hero" / f"{no}.json").write_bytes(veri)
     yetenek_indir(klasor, son)
+    menzil_indir(klasor)
     # Rün metinleri: etki sinyalinin kaynağı (K-10). Rün adı yol şablonlarından gelir.
     adlar = [x["ad_en"] for x in esya_run(klasor, {}, {})[2]]
     (klasor / "run").mkdir(exist_ok=True)
@@ -117,6 +120,9 @@ def yetenek_indir(klasor, surum, getir=getir):
     pc = json.loads(getir(f"{DD}/cdn/{surum}/data/tr_TR/championFull.json"))["data"]
     (klasor / "dd-yetenek.json").write_text(json.dumps(
         {k.lower(): [h["passive"]["name"], *(s["name"] for s in h["spells"])] for k, h in pc.items()}), encoding="utf-8")
+    (klasor / "dd-menzil.json").write_text(json.dumps(
+        {k.lower(): [int(h["stats"]["attackrange"]), *(int(s["range"][0]) for s in h["spells"])] for k, h in pc.items()
+         if "stats" in h}), encoding="utf-8")
     (klasor / "yetenek.json").unlink(missing_ok=True)  # eski indirme taze sanılmasın
     try:
         yollar = yetenek.adresler(getir(yetenek.SITE + yetenek.LISTE).decode())
@@ -127,6 +133,29 @@ def yetenek_indir(klasor, surum, getir=getir):
         return
     (klasor / "yetenek.json").write_text(json.dumps(
         {y.rstrip("/").rsplit("/", 1)[-1]: s for y, s in zip(yollar, sayfalar)}, ensure_ascii=False), encoding="utf-8")
+
+
+def menzil_indir(klasor, getir=getir):
+    """Saldırı menzilleri ve yetenek şablonları (menzil.py). Okunamazsa paket durmaz: önceki paketinkiler kalır."""
+    dosya, sonuc = klasor / "menzil.json", {}
+    dosya.unlink(missing_ok=True)
+    try:
+        herolar = menzil.saldiri(getir(f"{WIKI}/{menzil.MODUL}?action=raw").decode())
+        yeri = {menzil.sablon(ad, y): (no, y) for no, (ad, _) in herolar.items() for y in menzil.YUVALAR}
+        sonuc = {no: {"v": m} for no, (_, m) in herolar.items()}
+        for i in range(0, len(yeri), 50):
+            sorgu = urllib.parse.urlencode({"action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main",
+                                            "format": "json", "redirects": 1, "titles": "|".join(list(yeri)[i:i + 50])})
+            yanit = json.loads(getir(f"{WIKI}/api.php?{sorgu}"))["query"]
+            asil = {r["to"]: r["from"] for r in yanit.get("redirects", ())}
+            for s in yanit["pages"].values():
+                if "revisions" in s:
+                    no, y = yeri[asil.get(s["title"], s["title"])]
+                    sonuc[no][y] = s["revisions"][0]["slots"]["main"]["*"]
+    except (OSError, http.client.HTTPException, ValueError, KeyError) as hata:
+        print(f"⚠ menziller okunamadı: {type(hata).__name__}: {hata}")
+        return
+    dosya.write_text(json.dumps(sonuc, ensure_ascii=False), encoding="utf-8")
 
 
 def resim_adresleri(dosya_adlari):
@@ -419,7 +448,7 @@ def esya_run(klasor, tr_esya, tr_run):
     return tablo, e, r, bulgular + run_bulgu, run_esleme
 
 
-def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinler=None, onceki=None):
+def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinler=None, onceki=None, pasifler=None):
     """onceki: son sağlam paket; kaynağı eksik kalan yetenek ve açıklama oradan sürer."""
     onceki = onceki or {}
     def j(ad, yoksa=None):
@@ -443,8 +472,11 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
     kaynak = aciklama.kaynaklar(e, r, esya_esleme, run_esleme, wiki)
     bulgular += aciklama.uygula(e, "esya", kaynak, metinler, onceki.get("esyalar"))
     bulgular += aciklama.uygula(r, "run", kaynak, metinler, onceki.get("runler"))
+    for liste, tur, alan in ((e, "esya", "esyalar"), (r, "run", "runler")):
+        bulgular += pasif.uygula(liste, tur, kaynak, pasifler, metinler, onceki.get(alan))
     bulgular += resmi.run_sina(r, run_esleme)
     bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki.get("herolar"))
+    bulgular += menzil.uygula(paket["herolar"], j("menzil.json", {}), j("dd-menzil.json", {}), onceki.get("herolar"))
     paket["buyume"], sayi_bulgu = sayi.paket_sayilari(paket["herolar"], klasor)
     bulgular += sayi_bulgu
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
