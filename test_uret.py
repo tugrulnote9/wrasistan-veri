@@ -142,6 +142,17 @@ class UretTesti(unittest.TestCase):
         return uret.uret(self.klasor, resim_bul=sahte_resim, etiketler=etiketler or {}, etkiler=etkiler or BOS_ETKI,
                          metinler={"esya": {}, "run": {}}, onceki=onceki)
 
+    def test_hasar_turu_ozellikten(self):
+        def tur(turler, *ozellik):
+            e = [{"turler": turler, "ozellik": dict.fromkeys(ozellik, 1)}]
+            uret.hasar_turu(e)
+            return e[0]["turler"]
+        self.assertEqual(tur(["physical"], "ap", "ah"), ["magical"])  # Ufukgetiren
+        self.assertEqual(tur(["defense", "support"], "ap", "hp"), ["magical", "defense", "support"])  # Füzekemer
+        self.assertEqual(tur(["physical", "magical"], "crit", "as"), ["physical"])
+        self.assertEqual(tur([], "ad", "ap"), ["physical", "magical"])
+        self.assertEqual(tur(["magical"], "mana", "hp"), ["magical"])  # hasar özelliği yok: menü
+
     def test_tablolar(self):
         p, _ = self.uret()
         self.assertEqual([h["id"] for h in p["herolar"]], ["Ahri"])

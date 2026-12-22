@@ -42,6 +42,7 @@ YOLLAR = ("Keystone", "Domination", "Precision", "Resolve", "Sorcery")
 KORIDORLAR = ("top", "jungle", "mid", "ad", "support")
 ROLLER = ("assassin", "fighter", "mage", "marksman", "support", "tank")
 ESYA_TURLERI = ("physical", "magical", "defense", "support")
+HASAR_OZELLIGI = {"physical": {"ad", "armpen", "armpenflat", "crit"}, "magical": {"ap", "mpen", "mpenflat"}}
 # Wiki özellik kısaltmaları (README "Şema"); yenisi gelirse denetim durdurur, şema ve uygulama birlikte güncellenir.
 OZELLIKLER = ("ad", "ah", "ap", "armor", "armpen", "armpenflat", "as", "crit", "hp", "hp5", "hsp", "lifesteal",
               "mana", "mp5", "mpen", "mpenflat", "mr", "ms", "msflat", "omnivamp", "tenacity")
@@ -241,6 +242,15 @@ def esyalar(tablo, tr):
     return sorted(sonuc, key=lambda x: x["id"])
 
 
+def hasar_turu(esyalar):
+    """Hasar türü özellikten: wiki'nin dükkân menüsü yanlış ya da eksik yazabiliyor (yalnız yetenek gücü veren Ufukgetiren
+    fiziksel, Hextech Füzekemer türsüz). Hasar özelliği olmayan eşyada menü esastır."""
+    for x in esyalar:
+        turler = {t for t, ozellikler in HASAR_OZELLIGI.items() if ozellikler & set(x["ozellik"])}
+        if turler:
+            x["turler"] = [t for t in ESYA_TURLERI if t in turler or t in x["turler"] and t not in HASAR_OZELLIGI]
+
+
 def _duzelt(esyalar):
     """Wiki verisinin bilinen kusurlarını kuralla giderir (elle liste yok: yeni kayıtta da çalışır)."""
     # Sınır grubu iki yazımla gelebiliyor ("Anti-magic Resist", "Anti-magic resist"): en sık yazım esas alınır.
@@ -404,6 +414,7 @@ def esya_run(klasor, tr_esya, tr_run):
     def oku(ad):
         return json.loads((klasor / ad).read_text(encoding="utf-8"))
     bulgular = resmi.uygula(e, tablo, oku("resmi-esya.json")["equipList"])
+    hasar_turu(e)
     run_bulgu, run_esleme = resmi.run_uygula(r, oku("resmi-run.json")["runeList"], pc_adlari(klasor))
     return tablo, e, r, bulgular + run_bulgu, run_esleme
 
