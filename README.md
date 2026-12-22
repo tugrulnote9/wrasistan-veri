@@ -12,6 +12,7 @@ python3 uret.py                  # indirilmiş kaynaktan yeniden üretir
 python3 -m unittest -q           # testler (ağsız)
 python3 etiket.py ozet|metin|denetle|muhurle   # hero etiketleri (aşağıda "Etiketler")
 python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağıda "Etkiler")
+python3 ad_ara.py [AD…]                        # Türkçe adı bulunmayanı resmî yama notlarında arar (ağ ister)
 python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamalarının Türkçesi (aşağıda "Açıklama metinleri")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
 python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı")
@@ -35,7 +36,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | Eşya ve rün açıklaması (Türkçesi `metin.json`) | Çin resmî sitesi (eşyada `description`, ründe `detailInfo`); sayısı boş bırakılmışsa wiki metni |
 | Eşya ve rün etki metni (etki sinyali) | League of Legends Wiki: eşya modülünün `effects` alanı, `Template:WR Rune data <ad>` |
 | Eşya ve rün resimleri | League of Legends Wiki (dosya adresi API'den doğrulanır) |
-| Türkçe eşya ve rün adları | Data Dragon `tr_TR` (son sürüm ve 14.24.1); bulunmayanlar `ceviri.json` |
+| Türkçe eşya ve rün adları | Data Dragon `tr_TR` (son sürüm ve 14.24.1); bulunmayanlar `ceviri.json` (oyunda ya da resmî Türkçe yama notunda görülen ad; `ad_ara.py`) |
 | Çapraz denetim (yalnız karşılaştırma, pakete girmez) | Nahilor/WRCalculator- (`items.json`, `runes.json`) |
 
 ## Resmî eşleme
