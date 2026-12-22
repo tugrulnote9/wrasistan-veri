@@ -79,6 +79,12 @@ class KomutTesti(unittest.TestCase):
             self.assertEqual(ciktilar[0], ciktilar[1])
             self.assertEqual((ciktilar[0][0], oyun.oku()["taban"]["Fizz"]["hp"], oyun.oku()["yetenek"]["Fizz"]), (0, [can, [777, can[1]]], {"1": {"cd": [7, 6]}}))
             self.assertIn("1 not (73b–73b)", yazdir.call_args.args[0])
+            # Yeni notlar taban saldırı hızını yazmıyor: eldeki kalır; oyundan okunan, kendi notundan sonra girer.
+            oyun.yaz({**oyun.oku(), "taban": {"Fizz": {"hiz_taban": [None, 0.658]}}})
+            with mock.patch("ad_ara.indir", lambda adres: sayfalar[adres.split("game-updates/")[1]]), \
+                    mock.patch.dict(yama_notu.OYUNDAN, {"73b": [("Fizz", "hp", 1, can[1], 131), ("Yok", "hp", 1, 1, 2)]}):
+                self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 0)
+            self.assertEqual(oyun.oku()["taban"]["Fizz"], {"hiz_taban": [None, 0.658], "hp": [can, [777, 131]]})
             with mock.patch("ad_ara.indir", side_effect=OSError("ağ yok")):
                 self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 2)
 

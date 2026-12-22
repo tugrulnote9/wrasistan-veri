@@ -38,6 +38,13 @@ AYNI = {"saldırıhızıoranı"}
 YAZIM = {
     ("Shyvana", "Seviye Başına Can Yenilenmesi: 9 → 12"): "Taban Can Yenilenmesi: 9 → 12",  # artış değil: kaynakta taban 12, artış 0,81
     ("RekSai", "Seviye Başına Saldırı Hızı: 0,1 → 0,2"): "Seviye Başına Saldırı Hızı: 0,01 → 0,02",  # kaynak %1 yazıyor; %10 olamaz
+    ("Graves", "Taban İlave Saldırı Hızı: 0"): "Taban İlave Saldırı Hızı: 0,15",  # oyunda 0,83 → 1,04: kaynağın %15'i doğru
+}
+# Notun hiç yazmadığı ya da yanlış bıraktığı değer, oyunun hero ekranından (seviye 1 ve 15): okunduğu sıradaki son not →
+# değişiklikler. Sonraki notlar üstüne yazar.
+OYUNDAN = {
+    "73h": [("Hwei", "hiz_taban", None, None, 0.658), ("Sylas", "hiz_taban", None, None, 0.645),
+            ("RekSai", "hiz_taban", None, None, 0.667), ("RekSai", "hp", 1, 128, 134)],
 }
 SATIR = re.compile(r"([^:→]+?)\s*:\s*(?:(\d+(?:,\d+)?)\s*→\s*)?(\d+(?:,\d+)?)")
 YUVARLAMA = {"hiz": 0.051}  # not üç basamak yazar: kaynağın %1,59'u notta 0,016
@@ -134,19 +141,21 @@ def main(argv=None):
     g = a.parse_args(argv)
     try:
         paket = json.loads(g.paket.read_text(encoding="utf-8"))
-        kaynak, zincir, bakilacak = kaynak_degerleri(g.kaynak, paket["herolar"]), [], []
+        kaynak, bakilacak, veri = kaynak_degerleri(g.kaynak, paket["herolar"]), [], oyun.oku()
+        # Taban saldırı hızının tek kaynağı eski notlardır: yeni yamanın notu yazmıyorsa bilinen değer kalır.
+        zincir = [(h, "hiz_taban", None, None, k["hiz_taban"][1]) for h, k in veri[oyun.TABAN].items() if h in kaynak and "hiz_taban" in k]
+        eldeki = len(zincir)
         okunan = notlar(paket["yama"])
         if not okunan:
             raise ValueError(f"{paket['yama']} yamasının notu bulunamadı")
         for ad, satirlar in okunan:
             yeni, tanimsiz = degisiklikler(satirlar, paket["herolar"])
-            zincir += yeni
+            zincir += yeni + [d for d in OYUNDAN.get(ad, []) if d[0] in kaynak]
             bakilacak += [f"{ad} {t} (satır tanınmadı)" for t in tanimsiz]
     except (OSError, ValueError, KeyError) as hata:
         print(f"SONUÇ: yama_notu ✗ okunamadı: {type(hata).__name__}: {hata}")
         return 2
     duzeltme, ayrik = karsilastir(zincir, kaynak)
-    veri = oyun.oku()
     veri[oyun.TABAN] = duzeltme
     oyun.yaz(veri)
     for hero, alanlar in sorted(duzeltme.items()):
@@ -156,8 +165,8 @@ def main(argv=None):
         print("⚠ bakılacak", b)
     hizsiz = sorted(set(kaynak) - {h for h, k in duzeltme.items() if "hiz_taban" in k})
     if hizsiz:
-        print("⚠ taban saldırı hızı notlarda yok:", ", ".join(hizsiz))
-    print(f"SONUÇ: yama_notu ✓ {len(okunan)} not ({okunan[0][0]}–{okunan[-1][0]}) · {len(zincir)} değer okundu · düzeltilen "
+        print("⚠ taban saldırı hızı bilinmiyor:", ", ".join(hizsiz))
+    print(f"SONUÇ: yama_notu ✓ {len(okunan)} not ({okunan[0][0]}–{okunan[-1][0]}) · {len(zincir) - eldeki} değer okundu · düzeltilen "
           f"{sum(k != 'hiz_taban' for v in duzeltme.values() for k in v)} taban değer, {len(kaynak) - len(hizsiz)} saldırı hızı · "
           f"bakılacak {len(bakilacak) + len(ayrik)}")
     return 0

@@ -67,7 +67,8 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 
 - **Okuma:** yalnız hero adının altındaki "Taban Nitelikler" bölümü; satır adı `ALAN` tablosundadır. Notun kendi yazım yanlışı `YAZIM`'dadır.
 - **Güvenli yazım:** kaynak notun son değerindeyse iş yoktur; eski ya da ara değerindeyse son değer yazılır; hiçbiri değilse dokunulmaz, "bakılacak" çıkar. Paket üretilirken kaynak kayıttaki değerden ayrılırsa nottaki düşer, ⚠ çıkar: komut yeniden çalıştırılır.
-- **Notlarda taban saldırı hızı olmayan hero** (7.3h'de Hwei, Rek'Sai, Sylas) 0,625 sayılır, ⚠ çıkar.
+- **Notun yazmadığı değer** `OYUNDAN` tablosundadır: oyunun hero ekranında seviye 1 ve 15'te okunur, okunduğu sıradaki son nota bağlanır, sonraki not üstüne yazar (7.3h: Hwei, Rek'Sai, Sylas taban saldırı hızı; Rek'Sai seviye başına can). Ekranda rün payı vardır (Efsane: Çeviklik %3).
+- **Taban saldırı hızı yama değişince silinmez:** yeni notlar yazmıyorsa eldeki değer kalır. Hiç bilinmeyen hero 0,625 sayılır, ⚠ çıkar.
 
 ## Şema (sürüm 15)
 
