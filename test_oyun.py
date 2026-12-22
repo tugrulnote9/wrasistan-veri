@@ -1,0 +1,99 @@
+"""oyun.py testleri: simge, bağlama, kaynağın düzeltilmesi, okumadan sonra değişen kaynak, denetim. Ağsız."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import metin
+import oyun
+
+KAYNAK = "叠加5层，减少5%，持续5秒。"
+
+
+def esya(fiyat=900, **ozellik):
+    return {"id": "ashes", "fiyat": fiyat, "ozellik": ozellik}
+
+
+class OyunTesti(unittest.TestCase):
+    def test_simge_sozcuge_doner(self):
+        for ham, beklenen in {
+                "Azami [mana] mananın %2 kadarı.": "Azami mananın %2 kadarı.",
+                "(%75 Taban [SG] + %10 [YG]) Hasar.": "(%75 Taban Saldırı Gücü + %10 Yetenek Gücü) Hasar.",
+                "Canını düşüren hasarda 5 saniyede kaybolacak şekilde ilave [can] değerinin %75 kadarı kalkan.": "Canını düşüren hasarda 5 saniyede kaybolacak şekilde ilave can değerinin %75 kadarı kalkan.",
+                "%3 İlave [can] değerine eşdeğer.": "%3 İlave Can değerine eşdeğer.",
+                "Canını %35 [can] değerinin altına.": "Canını %35 değerinin altına.",
+                "(+ %15 [can]) Can yenilersin.": "(+ %15 Can) Can yenilersin.",
+                "%10 kadarı [SG]) azaltır; saldırı gücü.": "%10 kadarı Saldırı Gücü) azaltır; saldırı gücü.",
+                "20 ila 60 ([sv]) Hasar, 1.200 birim.\n(Kırmızı not) Tek.": "20 ila 60 (seviyeye göre) Hasar, 1200 birim.\nTek.",
+                "0 Hız kazanırsın. , rakip alt et.": "0 Hız kazanırsın. Rakip alt et."}.items():
+            self.assertEqual(oyun.sade(ham), beklenen)
+
+    def test_ayni_deger_birimine_baglanir(self):
+        kayit, bos = oyun.bagla("5 saniyeliğine %5 azaltır, 5 kez.", KAYNAK)
+        self.assertEqual((kayit, bos), ({"tr": "{3} saniyeliğine %{2} azaltır, {1} kez."}, []))
+        # Birim ayırmazsa eldeki açıklamanın sırası; yer kalmazsa değer yinelenir; kullanılmayan `atla`da.
+        self.assertEqual(oyun.bagla("%5 ve %5.", "5%甲5%乙", "{2} {1}")[0]["tr"], "%{2} ve %{1}.")
+        self.assertEqual(oyun.bagla("%5 ve %5.", "5%，9秒")[0], {"tr": "%{1} ve %{1}.", "atla": [2]})
+        self.assertEqual(oyun.bagla("%7,5 ve 4.", "7.5%")[1], ["4"])
+
+    def test_kaynagin_yanlis_alani_oyundakiyle_yazilir(self):
+        okunan = {"esya": {"ashes": {"fiyat": 800, "ozellik": {"ap": 30, "hp": 10}, "kaynak": {"fiyat": 900, "ap": 40, "ad": 5, "hp": None}}}}
+        x = esya(ap=40, ad=5)
+        self.assertEqual([s for s, _ in oyun.uygula([x], okunan)], ["·"])
+        self.assertEqual(x, esya(800, ap=30, hp=10))
+        # Yeni yama kaynağı değiştirdi: eski okuma sessizce sürmez.
+        x = esya(850, ap=40, ad=5)
+        bulgu = oyun.uygula([x], okunan)
+        self.assertEqual((x["fiyat"], x["ozellik"]["ap"], bulgu[0][0]), (850, 30, "⚠"))
+        self.assertIn("fiyat 900 → 850", bulgu[0][1])
+
+    def test_sayi_duzeltmesi(self):
+        ham, ikili = {"duzelt": {"2": [5, 4]}, "ek": [12]}, (KAYNAK, "")
+        self.assertEqual(metin.sec(ham, ikili), "叠加5层，减少4%，持续5秒。\n12")
+        self.assertEqual(metin.dusen(ham, ikili), [])
+        yeni = (KAYNAK.replace("5%", "6%"), "")
+        self.assertEqual(metin.sec(ham, yeni), yeni[0] + "\n12")
+        self.assertEqual(metin.dusen(ham, yeni), ["2. 5 → 6"])
+        self.assertEqual(metin.sec({}, ikili), KAYNAK)
+        kayit = {**ham, "oyun": True, "tr": "{1} kez %{2}, {3} sn; {4}.", "iz": metin.iz(metin.sec(ham, ikili))}
+        x = {"id": "ashes"}
+        bulgu = metin.uygula([x], "esya", {"esya": {"ashes": yeni}}, {"esya": {"ashes": kayit}, "run": {}})
+        self.assertEqual((x["metin"], [s for s, _ in bulgu]), ("5 kez %6, 5 sn; 12.", ["⚠"]))
+
+    def test_al_ve_denetle(self):
+        ham = {"esyalar": [{"id": "ashes", "fiyat": 800, "ozellik": {"ap": 30}, "metin": "5 saniyeliğine %5, 5 kez."}],
+               "runler": [{"id": "aery", "metin": "%7 [YG] verir."}, {"id": "yok", "metin": "1."}]}
+        kaynak = {"esya": {"ashes": (KAYNAK, "")}, "run": {"aery": ("8%", "")}}
+        elle = {"esya": {}, "run": {}}
+        with tempfile.TemporaryDirectory() as k, mock.patch.object(oyun, "DOSYA", Path(k) / "oyun.json"), mock.patch("builtins.print") as yazdir:
+            (dosya := Path(k) / "okunan.json").write_text(json.dumps(ham), encoding="utf-8")
+            veri, bulgu = oyun.al(dosya, "7.3", [esya(ap=40)], kaynak, elle)
+            self.assertEqual(veri["esya"]["ashes"]["kaynak"], {"fiyat": 900, "ap": 40})
+            self.assertEqual(len(bulgu), 2)  # kaynakta 7 yok; açıklaması olmayan rün
+            self.assertEqual((list(elle["esya"]), elle["run"]), (["ashes"], {}))
+            elle["run"]["aery"] = {"duzelt": {"1": [8, 7]}}
+            veri, bulgu = oyun.al(dosya, "7.3", [esya(ap=40)], kaynak, elle)
+            self.assertEqual((len(bulgu), elle["run"]["aery"]["tr"]), (1, "%{1} Yetenek Gücü verir."))
+            oyun.yaz(veri)
+            self.assertEqual(oyun.oku(), veri)
+            paket = {"yama": "7.3", "esyalar": [{**esya(800, ap=30), "metin": "5 saniyeliğine %5, 5 kez."}],
+                     "runler": [{"id": "aery", "metin": "%7 Yetenek Gücü verir."}, {"id": "yok", "metin": "1."}]}
+            self.assertEqual(oyun.denetle(paket, veri), 0)
+            paket["esyalar"][0]["ozellik"]["ap"] = 40
+            paket["runler"].pop()
+            self.assertEqual(oyun.denetle(paket, veri), 1)
+            self.assertIn("fark 2", yazdir.call_args.args[0])
+            self.assertEqual(oyun.denetle({**paket, "yama": "7.4"}, veri), 0)  # yeni yama: yeniden okunacaklar
+
+    def test_depodaki_okuma_paketle_ayni(self):
+        paket = json.loads((Path(__file__).parent / "paket" / "veri.json").read_text(encoding="utf-8"))
+        okunan = oyun.oku()
+        self.assertGreater(len(okunan["esya"]) + len(okunan["run"]), 220)
+        if paket["yama"] == okunan["yama"]:
+            self.assertEqual(list(oyun.farklar(paket, okunan)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

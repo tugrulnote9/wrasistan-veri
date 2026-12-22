@@ -24,18 +24,19 @@ DISARIDA = ("yara", "kalkan_kir", "buyu_kalkani", "arin", "yavaslat", "takim", "
 OZELLIK = ("ad", "ap", "hp", "zirh", "direnc", "mana", "as", "ah", "ah_temel", "ah_ulti", "krit", "hsp", "calma", "kritik_hasari")
 HASAR = ("fiz", "buyu", "gercek", "uyum")
 OTEKI = ("iyi", "kalkan", "kalkan_fiz", "kalkan_buyu", "artis", "artis_buyu", "artis_yetenek", "artis_saldiri", "artis_ulti",
-         "kir_zirh", "kir_direnc", "kir_direnc_duz", "azalt", "azalt_saldiri", "azalt_kritik", "kes_as", "ulas", "durgun")
+         "kir_zirh", "kir_direnc", "kir_direnc_duz", "azalt", "azalt_saldiri", "azalt_kritik", "kes_as", "ulas", "durgun", "can_gucu", "yinele")
 TURLER = OZELLIK + HASAR + OTEKI
 ORAN = ("ad", "ad_ek", "ad_taban", "ap", "hp", "hp_ek", "hp_taban", "zirh", "zirh_ek", "direnc", "direnc_ek", "mana", "kritik")
 OLCU = ("azami", "simdiki", "eksik", "oz_azami", "oz_eksik")
 TETIK = ("saldiri", "yetenek", "isabet", "kilic", "ulti", "kk", "destek", "atilma", "aktif", "az", "darbe", "vurulunca", "sn",
-         "yak", "dol", "yigin", "bir", "esik", "hedef_alt", "hedef_ust", "uzak", "hedef_can", "oldur", "dolu", "oz_alt", "oz_ust")
+         "yak", "dol", "yigin", "bir", "esik", "hedef_alt", "hedef_ust", "uzak", "hedef_can", "oldur", "dolu", "oz_alt", "oz_ust",
+         "vurus", "vurus_tam", "yigin_tam", "yet_yigin")
 KIM = {"y": "yakin", "m": "menzilli", "f": "fiz", "b": "buyu"}
 
 SAYI = r"(?:\{\d+\}|\d+(?:\.\d+)?)"
 TERIM = re.compile(rf"({SAYI})(?:-({SAYI}))?(%?)([a-z_]*)")
 PARCA = re.compile(rf"(?:([ymfb]):)?([a-z_]+) (\S+)((?: \S+)*)")
-EK = re.compile(rf"\*(?P<kat>{SAYI})|@(?P<tetik>[a-z_]+)(?::(?P<n>{SAYI}))?(?::(?P<pencere>{SAYI}))?(?:/(?P<cd>{SAYI})(?:-(?P<cd2>{SAYI}))?)?"
+EK = re.compile(rf"\*(?P<kat>-?{SAYI}%?)|@(?P<tetik>[a-z_]+)(?::(?P<n>{SAYI}))?(?::(?P<pencere>{SAYI}))?(?:/(?P<cd>{SAYI})(?:-(?P<cd2>{SAYI}))?)?"
                 rf"|~(?P<sure>{SAYI})|(?P<birikim>birikim)")
 
 
@@ -67,10 +68,16 @@ def coz(yazim, sayilar):
             x["taban"] = [sayi(a), sayi(b)] if b else sayi(a)
         else:
             raise Bozuk(f"değer {t!r}")
+    def kat(s):  # `*3` üç katı · `*{4}%` yüzde dördüncü sayısı · `*-{4}%` o kadar azı
+        k = sayi(s.strip("-%")) / (100 if s[-1] == "%" else 1)
+        return 1 - k if s[0] == "-" else k
     for e in ekler.split():
         if not (d := EK.fullmatch(e)):
             raise Bozuk(f"ek {e!r}")
         g = {k: v for k, v in d.groupdict().items() if v}
+        if "kat" in g:
+            k = round(x.get("kat", 1) * kat(g.pop("kat")), 6)
+            x["kat"] = int(k) if k == int(k) else k
         if g.get("tetik", TETIK[0]) not in TETIK:
             raise Bozuk(f"bilinmeyen tetik {g['tetik']!r}")
         if "cd2" in g:

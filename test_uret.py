@@ -168,7 +168,7 @@ class UretTesti(unittest.TestCase):
         self.assertEqual((e["muramana"]["fiyat"], e["muramana"]["turler"]), (2700, ["physical"]))
         self.assertTrue(e["boots"]["bot"])
         r = {x["id"]: x for x in p["runler"]}
-        self.assertEqual((r["aery"]["ad"], r["aery"]["yuva"]), ("Aery Çağır", 0))  # pc_adi ile
+        self.assertEqual((r["aery"]["ad"], r["aery"]["yuva"]), ("Aery", 0))
         self.assertEqual((r["legend_sorcery"]["yol"], r["legend_sorcery"]["yuva"]), ("sorcery", 3))
         self.assertEqual(r["legend_sorcery"]["resim"], "https://wiki/Legend-_Sorcery_WR_rune.png")
         self.assertEqual(p["istatistik"], {"mid": {"Ahri": [51.5, 3.0, 1.25]}})
@@ -287,7 +287,7 @@ class UretTesti(unittest.TestCase):
     def test_sema_etki_ve_gecici(self):
         p, b = self.uret()
         e, r = {x["id"]: x for x in p["esyalar"]}, {x["id"]: x for x in p["runler"]}
-        self.assertEqual((p["sema"], len(p["buyume"]), p["herolar"][0]["taban"]["hp"]), (13, 15, [630, 120]))
+        self.assertEqual((p["sema"], len(p["buyume"]), p["herolar"][0]["taban"]["hp"]), (14, 15, [630, 120]))
         self.assertEqual(p["herolar"][0]["kaynak"], "mana")  # resmî dosyada mp > 0
         (self.klasor / "hero" / "10038.json").write_text(json.dumps({**AHRI_DOSYA, "hero": {**AHRI_HERO, "mp": "0", "mpperlevel": "0"}}))
         self.assertEqual(self.uret()[0]["herolar"][0]["kaynak"], "yok")  # manasız: enerji, can, öfke

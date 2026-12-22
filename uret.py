@@ -28,12 +28,13 @@ import etki
 import lua
 import menzil
 import metin as aciklama
+import oyun
 import pasif
 import resmi
 import sayi
 import yetenek
 
-SEMA = 13
+SEMA = 14
 WIKI = "https://wiki.leagueoflegends.com/en-us"
 RAW = "https://raw.githubusercontent.com"
 DD = "https://ddragon.leagueoflegends.com"
@@ -194,10 +195,6 @@ def turkce_adlar(klasor):
     elle = json.loads((Path(__file__).parent / "ceviri.json").read_text())
     esya.update({k.lower(): v for k, v in elle["esya"].items()})
     run.update({k.lower(): v for k, v in elle["run"].items()})
-    # WR adı PC'dekinden biraz farklı olabilir: "Aery" → PC "Summon Aery".
-    for en_ad, pc_ad in elle["pc_adi"].items():
-        if pc_ad.lower() in run:
-            run.setdefault(en_ad.lower(), run[pc_ad.lower()])
     return esya, run
 
 
@@ -432,9 +429,10 @@ def json_yaz(paket):
     return "\n".join(satirlar + ["}"]) + "\n"
 
 
-def esya_run(klasor, tr_esya, tr_run):
+def esya_run(klasor, tr_esya, tr_run, okunan=None):
     """(wiki eşya tablosu, eşyalar, rünler, resmî bulgular, rün eşlemesi); etki.py aynı kayıtları paketi üretmeden okur.
-    Eşya fiyatı, özellikleri ve tarifi ile rün yeri resmî dosyadan yazılır (K-13); resmî dosya yoksa ✗."""
+    Eşya fiyatı, özellikleri ve tarifi ile rün yeri resmî dosyadan yazılır (K-13), oyunda farklı okunan
+    alan oyundakidir (K-56; `okunan`: oyun.json yerine); resmî dosya yoksa ✗."""
     sablonlar = {y: (klasor / f"run-{y}.txt").read_text(encoding="utf-8") for y in YOLLAR}
     tablo = lua.oku((klasor / "esya.lua").read_text(encoding="utf-8"))
     e, r = esyalar(tablo, tr_esya), runler(sablonlar, tr_run)
@@ -443,6 +441,7 @@ def esya_run(klasor, tr_esya, tr_run):
     def oku(ad):
         return json.loads((klasor / ad).read_text(encoding="utf-8"))
     bulgular = resmi.uygula(e, tablo, oku("resmi-esya.json")["equipList"])
+    bulgular += oyun.uygula(e, okunan)
     hasar_turu(e)
     run_bulgu, run_esleme = resmi.run_uygula(r, oku("resmi-run.json")["runeList"], pc_adlari(klasor))
     return tablo, e, r, bulgular + run_bulgu, run_esleme

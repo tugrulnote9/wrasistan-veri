@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import itertools
 import json
 import re
 import sys
@@ -21,11 +22,11 @@ TERIM = (
     ("技能急速", ("yetenek hızı",)), ("移动速度|移速", ("hareket hızı",)), ("重伤", ("ağır yara",)),
     ("护盾", ("kalkan",)), ("真实伤害", ("gerçek hasar",)), ("魔法伤害", ("büyü hasarı",)),
     ("物理伤害", ("fiziksel hasar",)), ("自适应", ("değişken",)), ("全能吸血", ("mutlak sömürü",)),
-    ("生命偷取", ("can çalma",)), ("韧性", ("metanet",)), ("暴击", ("kritik",)), ("金币", ("altın",)),
-    ("冷却", ("bekleme süresi",)), ("法力", ("mana",)), ("终极技能", ("ulti",)), ("召唤师技能", ("sihirdar büyü",)),
+    ("生命偷取", ("can çalma",)), ("韧性", ("sıvışma",)), ("暴击", ("kritik",)), ("金币", ("altın",)),
+    ("冷却", ("bekleme süresi",)), ("法力", ("mana",)), ("终极技能", ("ulti",)), ("召唤师技能", ("büyü",)),
     ("防御塔|建筑", ("kule", "yapı")), ("小兵", ("minyon",)), ("野怪", ("canavar",)), ("减速", ("yavaşla",)),
-    ("攻击距离", ("menzil",)), ("体型", ("irileş",)), ("盈能", ("enerji dolu",)), ("定身", ("hareketsiz",)),
-    ("处决", ("infaz",)), ("永久", ("kalıcı",)), ("（主动）", ("aktif:",)),
+    ("攻击距离", ("menzil",)), ("体型", ("boyut",)), ("盈能", ("enerji dolu",)), ("定身", ("hareketsiz",)),
+    ("处决", ("infaz",)), ("永久", ("kalıcı",)), ("（主动）", ("aktif",)),
     ("远程", ("menzilli",)), ("近战", ("yakın dövüş",)),
 )
 # Wiki kaynaklı kayıtta aynı sınama.
@@ -36,8 +37,8 @@ TERIM_WIKI = (
     ("magic damage", ("büyü hasarı",)), ("maximum health", ("azami can",)), ("on-hit", ("isabet halinde",)),
 )
 # Oyunun Türkçesinde olmayan yazımlar: aynı şeyin iki adı olmasın.
-YASAK = re.compile(r"\b(ap|ad|stun|cooldown|minion|müttefik|nihai|maksimum|temel saldırı|büyü gücü|sıvışma|büyü delme"
-                   r"|her yönlü|aktif olarak|menzilli şampiyonlar için)\b")
+YASAK = re.compile(r"\b(ap|ad|stun|cooldown|minion|müttefik|nihai|maksimum|temel saldırı|büyü gücü|büyü delme"
+                   r"|her yönlü|aktif olarak)\b")
 
 
 class Kullanim(Exception):
@@ -71,7 +72,21 @@ def iz(kaynak):
 
 
 def sec(ham, ikili):
-    return ikili[1 if ham.get("wiki") else 0]
+    """Kaydın kaynak metni, oyundan okunanla düzeltilmiş (K-56). `duzelt`: n → [kaynaktaki yanlış, oyundaki]; kaynak o
+    sayıyı sonra değiştirirse düzeltme düşer (`dusen`). `ek`: kaynağın hiç yazmadığı sayılar, sona eklenir."""
+    kaynak, duzelt, sira = ikili[1 if ham.get("wiki") else 0], ham.get("duzelt", {}), itertools.count(1)
+
+    def yeni(m):
+        eski, oyunda = duzelt.get(str(next(sira)), (None, None))
+        return str(oyunda) if m[0] == str(eski) else m[0]
+    return "\n".join([SAYI.sub(yeni, kaynak) if duzelt else kaynak, *map(str, ham.get("ek", ()))])
+
+
+def dusen(ham, ikili):
+    """Kaynağı oyundaki okumadan sonra değişen düzeltmeler."""
+    sayilar = SAYI.findall(ikili[1 if ham.get("wiki") else 0])
+    return [f"{n}. {eski} → {sayilar[int(n) - 1]}" for n, (eski, _) in ham.get("duzelt", {}).items()
+            if int(n) <= len(sayilar) and sayilar[int(n) - 1] != str(eski)]
 
 
 # ── doldurma ve denetim ──────────────────────────────────────────────────
@@ -101,6 +116,8 @@ def hatalar(ham, kaynak):
         sonuc.append(f"hem metinde hem `atla`da {ortak}")
     if re.search(r"\d", YER.sub("", tr)):
         sonuc.append("metinde elle yazılmış sayı var")
+    if ham.get("oyun"):  # oyunun kendi yazısı: terim ve biçim ölçüsü odur
+        return sonuc
     kalan, sade = kaynak if not ham.get("wiki") else kaynak.lower(), kucult(tr)
     for terim, karsilik in TERIM_WIKI if ham.get("wiki") else TERIM:
         if re.search(terim, kalan):
@@ -119,7 +136,7 @@ def uygula(kayitlar, tur, kaynak, elle=None, onceki=None):
     (yeri kayan sayı yanlış yere düşmesin), yoksa metin null olur. Döner: bulgular."""
     elle = (elle if elle is not None else oku())[tur]
     onceki = {x["id"]: x.get("metin") for x in onceki or ()}
-    metinsiz, eski, bozuk = [], [], []
+    metinsiz, eski, bozuk, duzelmez = [], [], [], []
     for x in kayitlar:
         ham, ikili = elle.get(x["id"]), kaynak[tur].get(x["id"])
         x["metin"], x["metin_eski"] = None, False
@@ -135,9 +152,12 @@ def uygula(kayitlar, tur, kaynak, elle=None, onceki=None):
             bozuk.append(x["id"])
         else:
             x["metin"] = doldur(ham["tr"], k)
+            duzelmez += [f"{x['id']} {d}" for d in dusen(ham, ikili)]
     ad = {"esya": "eşya", "run": "rün"}[tur]
     return ([("✗", f"{ad} metni kaynakla tutmuyor: {', '.join(bozuk)} (metin.py denetle)")] if bozuk else []) + \
         ([("⚠", f"kaynağı değişen {len(eski)} {ad} metni (eski metin kaldı): {', '.join(eski)}")] if eski else []) + \
+        ([("⚠", f"oyunda okunandan sonra kaynağı değişen {ad} sayısı: {', '.join(duzelmez)} (oyunda yeniden okunur)")]
+         if duzelmez else []) + \
         ([("⚠", f"Türkçe metni olmayan {len(metinsiz)} {ad}: {', '.join(metinsiz)}")] if metinsiz else [])
 
 

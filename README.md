@@ -15,6 +15,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 python3 ad_ara.py [AD…]                        # Türkçe adı bulunmayanı resmî yama notlarında arar (ağ ister)
 python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamalarının Türkçesi (aşağıda "Açıklama metinleri")
 python3 pasif.py ozet|ekle|denetle             # eşya ve rün pasiflerinin sayısı (aşağıda "Pasifler")
+python3 oyun.py al DOSYA --yama 7.3 | denetle  # oyunun ekranından okunan değerler (aşağıda "Oyundan okunan değerler")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
 python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı")
 ```
@@ -32,6 +33,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | Yetenek adı, açıklaması ve simgesi (Türkçe) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); adın yazımı Data Dragon `tr_TR` PC adından |
 | Temel saldırı ve yetenek menzili | League of Legends Wiki (`Module:ChampionDataWR/data`, `Template:WR Data <hero>/<yuva>`); eksiği Data Dragon |
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
+| Eşya ve rün: oyunun ekranından okunan değer ve metin (hepsinin önünde) | `oyun.json` (kullanıcının oyun videosu, yama 7.3, 22.12.2026) |
 | Eşya: ad, kademe, türler, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
 | Rün listesi | League of Legends Wiki, `Template:WR rune path infobox/<yol>` |
 | Rün yolu ve yuvası; etki yargısının ikinci tanığı (`attrName`) | Çin resmî sitesi (`rune/rune.js`); eşlemede Data Dragon `zh_CN` PC adları |
@@ -43,9 +45,19 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 
 ## Resmî eşleme
 
-`resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
+`resmi.py`. Wiki'nin eşya kimliği oyunun kimliğidir; kimlik tek ve bir tanık (fiyat, özellik anahtarları ya da boş olmayan tarif) tutuyorsa eşlenir. Yinelenen ya da yanlış kimlikli eşya puanla eşlenir (özellik anahtarları şart; boş olmayan tarif 2, fiyat 1); aday ile eşya karşılıklı en iyi ve tek olmalı, eşleme tarif yoluyla yukarı yayılır. Özellik açıklamanın ilk bloğundan okunur, sayı alanları ikinci tanıktır (ayrışma ⚠, açıklama esas). Can çalma, her yönlü emicilik ve iyileştirme gücü resmî dosyada sayıyla yok: wiki'den kalır. Oyunda farklı okunan alan oyundakidir. Rün: simge adı, PC Çince adı, yuvada tek kalan; çözülmeyenler `RUN_ADI`'nda (resmî ad → wiki adı). Yuvası olmayan resmî rün kaydı oyundan kalkmıştır, sayılmaz.
 
-## Şema (sürüm 13)
+## Oyundan okunan değerler
+
+`oyun.py`, `oyun.json`: 177 eşya ve 52 rünün oyundaki fiyatı, özellikleri ve açıklaması, okunduğu yamayla. Öncelik: oyunda okunan > resmî dosya > wiki > PC (WRAsistan K-56, K-57). Kaynak yine resmî dosyadır; oyun onu düzeltir, böylece sonraki yamada eski okuma sessizce sürmez.
+
+- **Fiyat ve özellik:** kaynağın yanlış yazdığı alan kaydın `kaynak`ındadır (okuma günündeki kaynak değeri). Kaynak o değerdeyken oyundaki yazılır; kaynak değişirse yeni değeri geçer, ⚠ çıkar.
+- **Açıklama ve pasif sayısı:** `metin.json` kaydında `duzelt` (`{"2":[8,9]}`: kaynağın 2. sayısı 8 yazıyor, oyunda 9) ve `ek` (kaynağın hiç yazmadığı sayılar, sona eklenir). Açıklama da pasif de düzeltilmiş kaynağa göre numaralıdır (`metin.sec`).
+- **Metin:** oyunun kendi yazısıdır (`"oyun": true`); simge sözcüğe çevrilir (`sade`), sayısı yer tutucudur.
+- **`al`** okuma dosyasını (`{"esyalar":[{id,fiyat,ozellik,metin}],"runler":[{id,metin}]}`) alır, sayıları kaynağa bağlar (`bagla`: değer, sonra birim, sonra eldeki sıra). Bağlanamayan sayı ✗: `duzelt` ya da `ek` yazılır, `al` yinelenir.
+- **`denetle`** paketi okumayla karşılaştırır: aynı yamada her fark ✗. Paket yeni yamaya geçmişse farklar ⚠: yeniden okunacakların listesi.
+
+## Şema (sürüm 14)
 
 `veri.json` (kayıt başına bir satır):
 
@@ -125,7 +137,7 @@ Sıra: `metin.py ozet` (çeviri bekleyenlerin kaynağı) → satır dosyası →
 
 `pasif.py`, `pasif.json`: bitmiş eşyaların, botların ve rünlerin pasifinin sayısı. Açıklamanın (`metin.json`) **her satırı** ya hesaba girer ya da nedeniyle dışarıda kalır; satırı eksik kayıt ✗, yargısız kayıt ⚠: hiçbir pasif sessizce atlanmaz. Sayı `{n}` ile kaynaktan gelir (yamada kendiliğinden güncellenir), çıplak sayı yargıdır. Mühür (`iz`) anlatım değişince kırılır; kayıt önceki paketin pasifiyle sürer ve ⚠ çıkar. Paketteki sıra yazım sırasıdır; satır yapısı pakete girmez.
 
-Yazım: `[kim:]tür değer [*kat] [@tetik[:n[:pencere]][/bekleme[-son]]] [~süre] [birikim]`, satırda birden çoksa ` ; ` ile. Örnek: `buyu {80}+{9#1}ap @yetenek/{9#2}`.
+Yazım: `[kim:]tür değer [*kat …] [@tetik[:n[:pencere]][/bekleme[-son]]] [~süre] [birikim]`, satırda birden çoksa ` ; ` ile. Örnek: `buyu {80}+{9#1}ap @yetenek/{9#2}`.
 
 | Parça | Değer |
 |---|---|
@@ -134,8 +146,10 @@ Yazım: `[kim:]tür değer [*kat] [@tetik[:n[:pencere]][/bekleme[-son]]] [~süre
 | tür: hasar | `fiz` `buyu` `gercek` `uyum` (değişken hasar) |
 | tür: can | `iyi` `kalkan` `kalkan_fiz` `kalkan_buyu` (yalnız o türü soğuran) |
 | tür: çarpan | `artis` (bütün hasarım) `artis_buyu` `artis_yetenek` `artis_saldiri` `artis_ulti` · `kir_zirh` `kir_direnc` (%) `kir_direnc_duz` · `azalt` `azalt_saldiri` `azalt_kritik` (alınan hasar) `kes_as` (rakibin saldırı hızı) |
-| tür: öteki | `ulas` (yaklaştırdığı birim) · `durgun` (hasar almadığı sn.) |
+| tür: öteki | `ulas` (yaklaştırdığı birim) · `durgun` (hasar almadığı sn.) · `can_gucu` (aldığı iyileştirme ve kalkan, yüzde) · `yinele` (isabet etkilerini fazladan kaç kez uygulattığı) |
 | değer | taban ya da seviye 1–15 aralığı (`{60}-{210}`), `+` ile ölçekler (`{9}ap`: yüzde 9'u; `ad` `ad_ek` `ad_taban` `ap` `hp` `hp_ek` `hp_taban` `zirh` `zirh_ek` `direnc` `direnc_ek` `mana` `kritik`); `{7}%azami`: hedefin canının yüzdesi (`azami` `simdiki` `eksik` `oz_azami` `oz_eksik`) |
+| `*kat` | çarpan: `*3`, `*{4}%` (yüzde dördüncü sayısı), `*-{4}%` (o kadar azı); birden çoksa çarpılır |
+| `~süre` | özellikte etkinin sürdüğü saniye; hasar ve `yinele`de sürdüğü her temel saldırıda işler |
 | `birikim` | maç boyunca biriken en çok değer: uygulama ölçü anındaki payını sayar |
 
 | Tetik | Ne zaman |
@@ -147,6 +161,7 @@ Yazım: `[kim:]tür değer [*kat] [@tetik[:n[:pencere]][/bekleme[-son]]] [~süre
 | `darbe` `vurulunca` | hasar alınca · her rakip temel saldırısında |
 | `sn[:n]` `yak:n` | n saniyede bir · yeteneğin n saniyelik yanmasının her saniyesi |
 | `dol:n` `dolu:n` `yigin:n` | n saniyede dolarak artan · n saniye dolunca başlayan · n vuruşta dolarak artan |
+| `yigin_tam:n` `vurus:n` `vurus_tam:n` `yet_yigin:n` | n vuruşta dolunca başlayan · n temel saldırıda dolarak artan · dolunca başlayan · n yetenekte dolarak artan |
 | `esik:n:pencere` | pencere saniyede hedefin canının %n'i kadar hasar verebilen |
 | `hedef_alt:n` `hedef_ust:n` `oz_alt:n` `oz_ust:n` | hedefin ya da kendi canı %n'in altında · üstünde |
 | `uzak:n` `hedef_can:n` | n birimden uzaktan vuran yetenekle · hedefin ek canına oranla (n'de tam) |

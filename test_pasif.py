@@ -30,11 +30,13 @@ class PasifTesti(unittest.TestCase):
                 "kalkan 20-140 @az/55-25": {"tur": "kalkan", "taban": [20, 140], "tetik": "az", "cd": [55, 25]},
                 "b:ap 40 birikim": {"tur": "ap", "kim": "buyu", "taban": 40, "birikim": True},
                 "buyu 125 @esik:25:2.5/25": {"tur": "buyu", "taban": 125, "tetik": "esik", "n": 25, "pencere": 2.5, "cd": 25},
-                "as 30 @destek ~6": {"tur": "as", "taban": 30, "tetik": "destek", "sure": 6}}.items():
+                "as 30 @destek ~6": {"tur": "as", "taban": 30, "tetik": "destek", "sure": 6},
+                "fiz 5 *3 *{1}%": {"tur": "fiz", "taban": 5, "kat": 2.4}, "fiz 5 *-60%": {"tur": "fiz", "taban": 5, "kat": 0.4},
+                "yinele 1 @vurus_tam:4": {"tur": "yinele", "taban": 1, "tetik": "vurus_tam", "n": 4}}.items():
             self.assertEqual(pasif.coz(yazim, S), beklenen, yazim)
 
     def test_bozuk_yazim(self):
-        for yazim in ("yok 5", "buyu", "buyu 5ap2", "buyu 5+6", "buyu 5 @hic", "buyu 5 ap", "buyu 5+6%azami", "buyu 5-6ap", "x:buyu 5"):
+        for yazim in ("yok 5", "buyu", "buyu 5ap2", "buyu 5+6", "buyu 5 @hic", "buyu 5 ap", "buyu 5 *%", "buyu 5+6%azami", "buyu 5-6ap", "x:buyu 5"):
             with self.assertRaises(pasif.Bozuk, msg=yazim):
                 pasif.coz(yazim, S)
 
