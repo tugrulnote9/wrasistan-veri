@@ -26,7 +26,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 
 | Veri | Kaynak |
 |---|---|
-| Hero adı, Türkçe unvanı, koridorları, rolleri | ry2x/WildRift-Merged-Champion-Data (`data_tr_TR.json`, `is_wr`) |
+| Hero adı, Türkçe unvanı, koridorları, rolleri | ry2x/WildRift-Merged-Champion-Data (`data_tr_TR.json`, `is_wr`); onda henüz olmayan hero `ceviri.json` `hero` kaydıyla resmî listeden (Norra) |
 | Koridor istatistiği (bütün rütbeler) | ry2x/WildRift-Merged-Stats-Data (`heroStats.json`) |
 | Hero resmi, yama sürümü, yeni hero yoklaması | Çin resmî sitesi (`hero_list.js`) |
 | Yetenek metinleri (etiket sinyali; bu metin pakete girmez), taban değerler, yetenek sayıları | Çin resmî sitesi (`hero/<no>.js`) |
@@ -34,6 +34,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | Temel saldırı ve yetenek menzili | League of Legends Wiki (`Module:ChampionDataWR/data`, `Template:WR Data <hero>/<yuva>`); eksiği Data Dragon |
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
 | Eşya ve rün: oyunun ekranından okunan değer ve metin (hepsinin önünde) | `oyun.json` (kullanıcının oyun videosu, yama 7.3, 22.12.2026) |
+| Hero yeteneği: oyunun ekranından okunup kaynağı düzelten bekleme, bedel, oran ve ad | `oyun.json` `yetenek` (aynı gün, 144 hero, 731 yetenek) |
 | Eşya: ad, kademe, türler, sınır grupları | League of Legends Wiki, `Module:WRItemData/data` |
 | Rün listesi | League of Legends Wiki, `Template:WR rune path infobox/<yol>` |
 | Rün yolu ve yuvası; etki yargısının ikinci tanığı (`attrName`) | Çin resmî sitesi (`rune/rune.js`); eşlemede Data Dragon `zh_CN` PC adları |
@@ -54,6 +55,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 - **Fiyat ve özellik:** kaynağın yanlış yazdığı alan kaydın `kaynak`ındadır (okuma günündeki kaynak değeri). Kaynak o değerdeyken oyundaki yazılır; kaynak değişirse yeni değeri geçer, ⚠ çıkar.
 - **Açıklama ve pasif sayısı:** `metin.json` kaydında `duzelt` (`{"2":[8,9]}`: kaynağın 2. sayısı 8 yazıyor, oyunda 9) ve `ek` (kaynağın hiç yazmadığı sayılar, sona eklenir). Açıklama da pasif de düzeltilmiş kaynağa göre numaralıdır (`metin.sec`).
 - **Metin:** oyunun kendi yazısıdır (`"oyun": true`); simge sözcüğe çevrilir (`sade`), sayısı yer tutucudur.
+- **Yetenek (K-58):** `yetenek` → hero → yuva → alan yolu → `[kaynak, oyun]`: `{"Norra":{"1":{"cd":[[7,6,5,4],[7.5,6.5,5.5,4.5]]}}}`. Yol `sayi` alanıdır (`cd`, `dolum`, `mana`, `ilk`, `etki.0.oran.ad_ek`…) ya da `ad`; `null` o yanda alan yok demektir. Kaynak kayıttaki değerdeyken oyundaki yazılır; değişirse kaynağınki geçer, ⚠ çıkar. Yalnız ayrılan değer yazılır; Yasuo 3 ve Zoe 2 bilerek dışarıdadır: oyunun yazdığı süre yeteneğin asıl beklemesi değil, girse hasar şişer.
 - **`al`** okuma dosyasını (`{"esyalar":[{id,fiyat,ozellik,metin}],"runler":[{id,metin}]}`) alır, sayıları kaynağa bağlar (`bagla`: değer, sonra birim, sonra eldeki sıra). Bağlanamayan sayı ✗: `duzelt` ya da `ek` yazılır, `al` yinelenir.
 - **`denetle`** paketi okumayla karşılaştırır: aynı yamada her fark ✗. Paket yeni yamaya geçmişse farklar ⚠: yeniden okunacakların listesi.
 
@@ -79,7 +81,7 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 
 ## Yetenekler
 
-`yetenek.py`. Wild Rift'in Türkçe sitesindeki hero sayfası beş yuvanın adını, açıklamasını ve simgesini oyunun yuva sırasıyla verir (PC'den ayrılan heroda da: Shyvana, Wukong); 143 heronun hepsinde tam (21.12.2026). Site adları büyük harfle yazar: aynı adın PC'deki yazımı alınır, yoksa Türkçe başlık yazımına çevrilir. Açıklama olduğu gibi alınır; yalnız etiket, boş satır ve kaçış artığı temizlenir (sayı taşımaz, yamada bayatlamaz). Site okunamazsa, biçimi değişirse ya da bir alan beş yuvada tam değilse paket durmaz; o alan önceki paketten sürer ve ⚠ çıkar. `+` yuvasının adı yoktur.
+`yetenek.py`. Wild Rift'in Türkçe sitesindeki hero sayfası beş yuvanın adını, açıklamasını ve simgesini oyunun yuva sırasıyla verir (PC'den ayrılan heroda da: Shyvana, Wukong); 144 heronun hepsinde tam (21.12.2026). Site adları büyük harfle yazar: aynı adın PC'deki yazımı alınır, yoksa Türkçe başlık yazımına çevrilir. Açıklama olduğu gibi alınır; yalnız etiket, boş satır ve kaçış artığı temizlenir (sayı taşımaz, yamada bayatlamaz). Site okunamazsa, biçimi değişirse ya da bir alan beş yuvada tam değilse paket durmaz; o alan önceki paketten sürer ve ⚠ çıkar. `+` yuvasının adı yoktur.
 
 ## Sayılar
 

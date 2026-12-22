@@ -367,9 +367,7 @@ def main(argv=None):
     g = a.parse_args(argv)
     try:
         import uret  # döngüsel içe aktarma: uret bu modülü yükler
-        def j(ad):
-            return json.loads((g.kaynak / ad).read_text(encoding="utf-8"))
-        herolar, elle = uret.herolar(j("hero.json"), j("cin.json")), oku()
+        herolar, elle = uret.hero_listesi(g.kaynak), oku()
         yabanci = sorted((set(elle) | set(g.hero)) - {h["id"] for h in herolar})
         if yabanci:
             print(f"SONUÇ: {g.komut} ✗ tanınmayan hero: {', '.join(yabanci)}")

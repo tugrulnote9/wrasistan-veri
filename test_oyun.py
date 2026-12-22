@@ -78,7 +78,7 @@ class OyunTesti(unittest.TestCase):
             self.assertEqual((len(bulgu), elle["run"]["aery"]["tr"]), (1, "%{1} Yetenek Gücü verir."))
             oyun.yaz(veri)
             self.assertEqual(oyun.oku(), veri)
-            paket = {"yama": "7.3", "esyalar": [{**esya(800, ap=30), "metin": "5 saniyeliğine %5, 5 kez."}],
+            paket = {"yama": "7.3", "herolar": [], "esyalar": [{**esya(800, ap=30), "metin": "5 saniyeliğine %5, 5 kez."}],
                      "runler": [{"id": "aery", "metin": "%7 Yetenek Gücü verir."}, {"id": "yok", "metin": "1."}]}
             self.assertEqual(oyun.denetle(paket, veri), 0)
             paket["esyalar"][0]["ozellik"]["ap"] = 40
@@ -94,6 +94,35 @@ class OyunTesti(unittest.TestCase):
         if paket["yama"] == okunan["yama"]:
             self.assertEqual(list(oyun.farklar(paket, okunan)), [])
 
+
+class YetenekTesti(unittest.TestCase):
+    def dene(self, sayi, alanlar, ad="Eski"):
+        h = {"id": "Vex", "sayi": {"1": sayi}, "yetenek": {"1": ad}}
+        bulgu = oyun.yetenekler_uygula([h], {"yetenek": {"Vex": {"1": alanlar}}})
+        return h, bulgu
+
+    def test_kaynak_ayniyken_oyundaki_yazilir(self):
+        h, bulgu = self.dene({"cd": 7, "ilk": True, "etki": [{"taban": 1, "oran": {"ap": 0.3}}]},
+                             {"cd": [7, [7, 6.5]], "ilk": [True, None], "etki.0.oran.ap": [0.3, 0.5], "dolum": [None, 6], "ad": ["Eski", "Yeni"]})
+        self.assertEqual(h["sayi"]["1"], {"cd": [7, 6.5], "dolum": 6, "etki": [{"taban": 1, "oran": {"ap": 0.5}}]})
+        self.assertEqual(h["yetenek"]["1"], "Yeni")
+        self.assertEqual([s for s, _ in bulgu], ["·"])
+
+    def test_kaynak_degisince_kaynaginki_kalir(self):
+        h, bulgu = self.dene({"cd": 9, "etki": []}, {"cd": [7, 6.5], "etki.0.taban": [1, 2]}, "Yepyeni")
+        self.assertEqual(h["sayi"]["1"], {"cd": 9, "etki": []})
+        self.assertEqual(bulgu[0][0], "⚠")
+        self.assertIn("Vex 1 cd 7 → 9", bulgu[0][1])
+        self.assertIn("etki.0.taban 1 → None", bulgu[0][1])
+
+    def test_kaynak_yetismisse_uyari_yok(self):
+        h, bulgu = self.dene({"cd": 6.5}, {"cd": [7, 6.5]})
+        self.assertEqual((h["sayi"]["1"], bulgu), ({"cd": 6.5}, []))
+
+    def test_denetle_farki_bulur(self):
+        paket = {"esyalar": [], "runler": [], "herolar": [{"id": "Vex", "sayi": {"1": {"cd": 7}}, "yetenek": {"1": "Eski"}}]}
+        okunan = {"esya": {}, "run": {}, "yetenek": {"Vex": {"1": {"cd": [7, 6.5], "ad": ["Eski", "Eski"]}}, "Yok": {"2": {"cd": [1, 2]}}}}
+        self.assertEqual(list(oyun.farklar(paket, okunan)), ["Vex 1 cd: oyunda 6.5, pakette 7", "Yok 2 cd: oyunda 2, pakette None"])
 
 if __name__ == "__main__":
     unittest.main()

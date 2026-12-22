@@ -44,6 +44,8 @@ DD_ESKI = "14.24.1"
 YOLLAR = ("Keystone", "Domination", "Precision", "Resolve", "Sorcery")
 KORIDORLAR = ("top", "jungle", "mid", "ad", "support")
 ROLLER = ("assassin", "fighter", "mage", "marksman", "support", "tank")
+CIN_KORIDOR = {"单人路": "top", "打野": "jungle", "中路": "mid", "射手": "ad", "辅助": "support"}
+CIN_ROL = {"战士": "fighter", "法师": "mage", "射手": "marksman", "辅助": "support", "坦克": "tank", "刺客": "assassin"}
 ESYA_TURLERI = ("physical", "magical", "defense", "support")
 HASAR_OZELLIGI = {"physical": {"ad", "armpen", "armpenflat", "crit"}, "magical": {"ap", "mpen", "mpenflat"}}
 # Wiki özellik kısaltmaları (README "Şema"); yenisi gelirse denetim durdurur, şema ve uygulama birlikte güncellenir.
@@ -177,6 +179,10 @@ def resim_adresleri(dosya_adlari):
 
 # ── çeviri ───────────────────────────────────────────────────────────────
 
+def ceviri():
+    return json.loads((Path(__file__).parent / "ceviri.json").read_text(encoding="utf-8"))
+
+
 def turkce_adlar(klasor):
     """İngilizce ad (küçük harf) → Türkçe ad; ddragon'un iki sürümünden, yeni sürüm önce gelir."""
     surumler = (klasor / "dd-surumler.txt").read_text().split()
@@ -192,7 +198,7 @@ def turkce_adlar(klasor):
             for sa, sb in zip(a["slots"], b["slots"]):
                 for x, y in zip(sa["runes"], sb["runes"]):
                     run.setdefault(x["name"].lower(), y["name"])
-    elle = json.loads((Path(__file__).parent / "ceviri.json").read_text())
+    elle = ceviri()
     esya.update({k.lower(): v for k, v in elle["esya"].items()})
     run.update({k.lower(): v for k, v in elle["run"].items()})
     return esya, run
@@ -219,7 +225,9 @@ def kimlik(ad):
 
 # ── tablolar ─────────────────────────────────────────────────────────────
 
-def herolar(hero, cin):
+def herolar(hero, cin, elle=None):
+    """Hero listesi (ry2x). Onda henüz olmayan hero elle adıyla (ceviri.json `hero`: resmî no → id, ad, unvan) resmî
+    listeden kurulur; ry2x eklediğinde elle kayıt kendiliğinden susar."""
     cin_liste = cin["heroList"]
     sonuc = []
     for h in hero:
@@ -231,7 +239,21 @@ def herolar(hero, cin):
             "koridorlar": h["lanes"], "roller": h["roles"],
             "resim": c.get("avatar"), "no": h["hero_id"],
         })
+    var = {str(x["no"]) for x in sonuc}
+    for no, ad in (elle or {}).items():
+        if no in cin_liste and no not in var:
+            c = cin_liste[no]
+            sonuc.append({
+                **ad, "koridorlar": [CIN_KORIDOR.get(k, k) for k in c["lane"].split(";")],
+                "roller": [CIN_ROL.get(r, r) for r in c["roles"]], "resim": c.get("avatar"), "no": int(no),
+            })
     return sorted(sonuc, key=lambda x: x["id"])
+
+
+def hero_listesi(klasor):
+    """Kaynak klasöründeki hero listesi; paketi ve elle yazım betiklerini aynı liste besler."""
+    hero, cin = (json.loads((klasor / ad).read_text(encoding="utf-8")) for ad in ("hero.json", "cin.json"))
+    return herolar(hero, cin, ceviri()["hero"])
 
 
 def esyalar(tablo, tr):
@@ -461,7 +483,7 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
         x["resim"] = adres.get(x["resim"], x["resim"])
     paket = {
         "sema": SEMA, "yama": str(cin.get("version", "")),
-        "herolar": herolar(j("hero.json"), cin), "esyalar": e, "runler": r,
+        "herolar": hero_listesi(klasor), "esyalar": e, "runler": r,
         "istatistik": istatistik(j("istatistik.json")),
     }
     bulgular = resmi_bulgu + denetle(paket, cin, j("capraz-esya.json"), j("capraz-run.json"), tr_esya, tr_run)
@@ -477,7 +499,7 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
     bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki.get("herolar"))
     bulgular += menzil.uygula(paket["herolar"], j("menzil.json", {}), j("dd-menzil.json", {}), onceki.get("herolar"))
     paket["buyume"], sayi_bulgu = sayi.paket_sayilari(paket["herolar"], klasor)
-    bulgular += sayi_bulgu
+    bulgular += sayi_bulgu + oyun.yetenekler_uygula(paket["herolar"])
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
                                                     paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})
 

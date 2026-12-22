@@ -297,7 +297,9 @@ def yaz(elle, dosya=None):
 
 def _herolar(klasor):
     liste = json.loads((klasor / "hero.json").read_text(encoding="utf-8"))
-    return {h["id"]: h for h in liste if h.get("is_wr")}
+    from uret import hero_listesi  # döngüsel içe aktarmayı önler (uret etiket'i içe aktarır)
+    ek = {h["id"]: {"hero_id": h["no"], "lanes": h["koridorlar"], "roles": h["roller"]} for h in hero_listesi(klasor)}
+    return {**ek, **{h["id"]: h for h in liste if h.get("is_wr")}}
 
 
 class Kullanim(Exception):

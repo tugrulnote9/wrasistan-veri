@@ -88,9 +88,7 @@ def _satirlar(kaynak, adlar=()):
     """(hero, yuva, sayılar, kaynak metin) her yetenek için."""
     import uret  # döngüsel içe aktarma: uret bu modülü yükler
 
-    def j(ad):
-        return json.loads((kaynak / ad).read_text(encoding="utf-8"))
-    herolar = [h for h in uret.herolar(j("hero.json"), j("cin.json")) if not adlar or h["id"] in adlar]
+    herolar = [h for h in uret.hero_listesi(kaynak) if not adlar or h["id"] in adlar]
     for h, ham, yetenekler in sayi._herolar(herolar, kaynak, sayi.oku()):
         for (y, (s, _, _)), k in zip(yetenekler.items(), ham["spells"]):
             yield h["id"], y, s, (k.get("detail") or [""])[0]

@@ -99,7 +99,7 @@ def kaynak_yaz(klasor, esya=ESYA_LUA, hero_ek=()):
                *hero_ek]
     (k / "hero.json").write_text(json.dumps(herolar))
     (k / "cin.json").write_text(json.dumps({"version": "7.3", "heroList": {
-        "10038": {"name": "阿狸", "avatar": "https://x/a.png"}, "10166": {"name": "诺拉"}}}))
+        "10038": {"name": "阿狸", "avatar": "https://x/a.png"}, "10999": {"name": "诺拉"}}}))
     (k / "istatistik.json").write_text(json.dumps({"data": {"all": {"mid": [
         {"id": "Ahri", "win_rate_percent": "51.5", "appear_rate_percent": "3", "forbid_rate_percent": "1.25"}]}}}))
     (k / "esya.lua").write_text(esya)
@@ -178,11 +178,21 @@ class UretTesti(unittest.TestCase):
         hatalar = [i for s, i in b if s == "✗"]
         uyarilar = " | ".join(i for s, i in b if s == "⚠")
         self.assertTrue(any("hero sayısı 1 < 130" in h for h in hatalar))
-        self.assertIn("诺拉 (10166)", uyarilar)
+        self.assertIn("诺拉 (10999)", uyarilar)
         self.assertIn("pakette olmayan eşya: Yeni Eşya", uyarilar)
         self.assertNotIn("Stasis Enchant", uyarilar)  # CAPRAZ_ESKI
         self.assertIn("resmi bulunamayan 1: Boots", uyarilar)
         self.assertIn("Türkçe adı bulunamayan", uyarilar)
+
+    def test_listede_olmayan_hero_resmi_listeden_kurulur(self):
+        cin = {"heroList": {"7": {"name": "诺", "roles": ["法师", "辅助"], "lane": "中路;辅助", "avatar": "a"},
+                            "8": {"name": "新"}}}
+        elle = {"7": {"id": "N", "ad": "N", "unvan": "U"}, "9": {"id": "Yok", "ad": "Yok", "unvan": "U"}}
+        self.assertEqual(uret.herolar([], cin, elle), [{
+            "id": "N", "ad": "N", "unvan": "U", "koridorlar": ["mid", "support"], "roller": ["mage", "support"],
+            "resim": "a", "no": 7}])
+        liste = [{"id": "N2", "name": "N2", "title": "T", "hero_id": 7, "is_wr": True, "lanes": ["mid"], "roles": ["mage"]}]
+        self.assertEqual([h["id"] for h in uret.herolar(liste, cin, elle)], ["N2"])  # kaynak eklerse elle kayıt susar
 
     def test_denetim_yapisal_hatalar(self):
         p, _ = self.uret()
