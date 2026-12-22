@@ -146,7 +146,7 @@
   "fleet_footwork": {"satir":["-bagli","as {2} @saldiri/6 ~{8}","iyi {3}-{4}+{5}ad_ek+{6}ap @saldiri/6","-hareket","-mana","-orman"],"iz":"92969a97"},
   "font_of_life": {"satir":["-bagli","-takim","y:iyi {3}hp+{4}ap *{6}% @isabet/{5} ; m:iyi {3}hp+{4}ap @isabet/{5}","-bagli","-bagli"],"iz":"89a17a4a"},
   "gathering_storm": {"satir":["-bagli","f:ad {7} birikim ; b:ap {10} birikim"],"iz":"c538479e"},
-  "grasp_of_the_undying": {"satir":["-bagli","y:buyu {2}%oz_azami @saldiri/{1} ; m:buyu {2}%oz_azami *-{5}% @saldiri/{1}","y:iyi {3}%oz_azami @saldiri/{1} ; m:iyi {3}%oz_azami *-{5}% @saldiri/{1}","y:hp {4} *20 birikim ; m:hp {4} *20 *-{5}% birikim","-bagli"],"iz":"01016fe3"},
+  "grasp_of_the_undying": {"satir":["-bagli","y:buyu {2}%oz_azami @sn:{1} ; m:buyu {2}%oz_azami *-{5}% @sn:{1}","y:iyi {3}%oz_azami @sn:{1} ; m:iyi {3}%oz_azami *-{5}% @sn:{1}","y:hp {4} *20 birikim ; m:hp {4} *20 *-{5}% birikim","-bagli"],"iz":"01016fe3"},
   "guardian": {"satir":["-bagli","-bagli","kalkan {6}-{7}+{8}hp_ek+{9}ap @az/{4}-{5}","-bagli"],"iz":"b81fc8e0"},
   "hexflash": {"satir":["-hareket","-bagli"],"iz":"8585dce7"},
   "hubris": {"satir":["f:ad {3} @oldur ; b:ap {3} *1.67 @oldur ; f:ad {4} *5 @oldur birikim ; b:ap {4} *8.33 @oldur birikim"],"iz":"ad2503c9"},
@@ -172,6 +172,6 @@
   "triumph": {"satir":["iyi {1}%oz_eksik @oldur"],"iz":"f6a50aa0"},
   "tyrant": {"satir":["uyum {2}-{3}+{4}ad_ek+{5}ap @hedef_alt:{1}/{6}"],"iz":"6a40fae6"},
   "unshakeable": {"satir":["zirh {1}zirh ; direnc {1}direnc ; zirh {3}zirh *2 ; direnc {3}direnc *2"],"iz":"27f76873"},
-  "zombie_ward": {"satir":["f:ad {2} *{4} birikim ; b:ap {3} *{4} birikim"],"iz":"297a6c0c"}
+  "zombie_ward": {"satir":["f:ad {2} *{4} *0.6 birikim ; b:ap {3} *{4} *0.6 birikim"],"iz":"297a6c0c"}
  }
 }
