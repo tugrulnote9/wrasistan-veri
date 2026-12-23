@@ -18,10 +18,20 @@ python3 pasif.py ozet|ekle|denetle             # eşya ve rün pasiflerinin say�
 python3 yama_notu.py  # resmî yama notlarından eskimiş taban değerler ve taban saldırı hızı (aşağıda "Yama notundan taban değer")
 python3 oyun.py al DOSYA --yama 7.3 | denetle  # oyunun ekranından okunan değerler (aşağıda "Oyundan okunan değerler")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
+python3 komsu.py [AD…]                         # sinyalce en yakın üç mühürlü kayıt (aşağıda "Günlük iş")
+python3 gunluk.py                              # günlük yama işi (aşağıda "Günlük iş")
 python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı")
 ```
 
 Çıkış kodu: 0 paket yazıldı · 1 denetim ✗ (paket yazılmaz) · 2 kaynak okunamadı ya da biçimi değişti. İçerik aynıysa `paket/` dosyalarına dokunulmaz (`· değişmedi`); geçici ağ hatasında indirme yeniden denenir. ⚠ satırları paketi durdurmaz; okunur ve gerekirse `ceviri.json` ya da kaynak düzeltilir.
+
+## Günlük iş
+
+`.github/workflows/gunluk.yml` her gün 07:23'te `gunluk.py`'yi çalıştırır: kaynakları indirir, yama notlarından taban değerleri yeniler (`yama_notu.py`), paketi üretir, testleri koşar. Hepsi geçerse `paket/` ve `oyun.json` commit'lenir; geçmezse yayımlanmaz, uygulama son sağlam paketle sürer.
+
+- **Haber GitHub konusuyla verilir:** paket yayımlanamadıysa "Yama bekliyor" (iş düzelince kendiliğinden kapanır); yeni yamada ya da yeni geçici kayıt çıkınca "Yama 7.4: …".
+- **Yama notu okunamazsa iş durmaz:** eldeki taban değerler sürer. Notların hiçbirinden değer çıkmazsa site biçimi değişmiştir, bilinen düzeltmeler silinmez.
+- **Yeni kayıt geçicidir:** etiketi sinyalden gelir. Oturumda kesinleştirirken `komsu.py` geçici kaydı sinyalce en yakın üç mühürlü kayıtla yan yana basar; şiddet onlarla kıyaslanarak yazılır. Etiketi yazmaz.
 
 ## Kaynaklar
 
@@ -63,10 +73,10 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 
 ## Yama notundan taban değer
 
-`yama_notu.py` (WRAsistan K-59). Resmî hero dosyası küçük yamaların gerisinde kalır ve taban saldırı hızını hiç yazmaz; ikisi de yamanın resmî Türkçe notlarından (7.3, 7.3a…) gelir. Komut elle çalışır, `oyun.json`'un `taban` bölümünü baştan kurar: hero → alan → `[kaynak, nottaki]` (`{"Irelia":{"ad":[[58,4.55],[62,4.55]],"hiz_taban":[null,0.656]}}`); `menzil` wiki'nin saldırı menzilini düzeltir.
+`yama_notu.py` (WRAsistan K-59). Resmî hero dosyası küçük yamaların gerisinde kalır ve taban saldırı hızını hiç yazmaz; ikisi de yamanın resmî Türkçe notlarından (7.3, 7.3a…) gelir. Günlük iş çalıştırır (elle de çalışır), `oyun.json`'un `taban` bölümünü baştan kurar: hero → alan → `[kaynak, nottaki]` (`{"Irelia":{"ad":[[58,4.55],[62,4.55]],"hiz_taban":[null,0.656]}}`); `menzil` wiki'nin saldırı menzilini düzeltir.
 
 - **Okuma:** yalnız hero adının altındaki "Taban Nitelikler" bölümü; satır adı `ALAN` tablosundadır. Notun kendi yazım yanlışı `YAZIM`'dadır.
-- **Güvenli yazım:** kaynak notun son değerindeyse iş yoktur; eski ya da ara değerindeyse son değer yazılır; hiçbiri değilse dokunulmaz, "bakılacak" çıkar. Paket üretilirken kaynak kayıttaki değerden ayrılırsa nottaki düşer, ⚠ çıkar: komut yeniden çalıştırılır.
+- **Güvenli yazım:** kaynak notun son değerindeyse iş yoktur; eski ya da ara değerindeyse son değer yazılır; hiçbiri değilse dokunulmaz, "bakılacak" çıkar. Paket üretilirken kaynak kayıttaki değerden ayrılırsa nottaki düşer, ⚠ çıkar: sonraki günlük iş yeniler.
 - **Notun yazmadığı değer** `OYUNDAN` tablosundadır: oyunun hero ekranında seviye 1 ve 15'te okunur, okunduğu sıradaki son nota bağlanır, sonraki not üstüne yazar (7.3h: Hwei, Rek'Sai, Sylas taban saldırı hızı; Rek'Sai seviye başına can). Ekranda rün payı vardır (Efsane: Çeviklik %3).
 - **Taban saldırı hızı yama değişince silinmez:** yeni notlar yazmıyorsa eldeki değer kalır. Hiç bilinmeyen hero 0,625 sayılır, ⚠ çıkar.
 
@@ -84,7 +94,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici`, `metin`, `metin_eski`, `pasif[]` |
 | `istatistik` | koridor → hero id → `[kazanma %, seçilme %, yasak %]` |
 
-`surum.json`: `sema`, `yama`, `uretim` (UTC), `sha256` ve `boyut` (`veri.json`'un baytları).
+`surum.json`: `sema`, `yama`, `uretim` (UTC), `sha256` ve `boyut` (`veri.json`'un baytları); varsa `onceki`: `{yama, sha256}`, bir önceki yamanın son paketi (`onceki.json`). Uygulama yamada değişenleri ikisini karşılaştırarak listeler. Yama ilerleyince `uret.py` yazar; şeması eskiyse duyurulmaz.
 
 Şema değişirse `sema` artar; uygulama yeni şemayı tanıyan sürüme geçene dek eski paketle sürer. Uygulama tanımadığı sınıf, ölçek, sapma ya da etki anahtarını görürse paketi reddeder: anahtar eklemek de `sema`'yı artırır.
 
@@ -286,7 +296,7 @@ Anahtar listelerinin tek yeri burasıdır (betikte `etki.py` `ESYA` ve `RUN`); u
 
 ## Denetim
 
-✗ (paketi durdurur): hero < 130, eşya < 100, rün < 45; yinelenen id ya da eşya adı; tanınmayan koridor ya da rol; unvanı olmayan hero; fiyatı olmayan eşya; tarifte bilinmeyen alt eşya; tarif döngüsü; tanınmayan ya da sayı olmayan özellik; 5'ten az bot; boş rün yuvası; 10'dan az anahtar rün; dönüştüğü eşyası pakette olmayan ya da tabanı olmayan kademe 4 eşya; `etiket.json`'da biçim hatası, sinyalsiz kaynak, ölçüye uymayan gerekçesiz yapı ya da pakette olmayan hero; `etki.json`'da bilinmeyen anahtar, sinyalsiz etki ya da pakette olmayan (kapsam dışı) kayıt.
+✗ (paketi durdurur): yaması eldeki paketten eski kaynak; hero < 130, eşya < 100, rün < 45; yinelenen id ya da eşya adı; tanınmayan koridor ya da rol; unvanı olmayan hero; fiyatı olmayan eşya; tarifte bilinmeyen alt eşya; tarif döngüsü; tanınmayan ya da sayı olmayan özellik; 5'ten az bot; boş rün yuvası; 10'dan az anahtar rün; dönüştüğü eşyası pakette olmayan ya da tabanı olmayan kademe 4 eşya; `etiket.json`'da biçim hatası, sinyalsiz kaynak, ölçüye uymayan gerekçesiz yapı ya da pakette olmayan hero; `etki.json`'da bilinmeyen anahtar, sinyalsiz etki ya da pakette olmayan (kapsam dışı) kayıt.
 
 ✗ ayrıca: yeteneklerin %10'undan çoğunun sayısı okunamıyor, taban değer olağan dışı ya da büyüme eğrisi herolarda farklı (kaynak değişti); mühürlü açıklaması kaynakla tutmayan eşya ya da rün; resmî eşya ve rün dosyası yok; resmî açıklamada tanınmayan özellik etiketi (biçim değişti, çıkış 2).
 

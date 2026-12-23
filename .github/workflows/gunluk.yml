@@ -1,0 +1,60 @@
+# Günlük yama işi (README "Günlük iş"): paketi yeniler, denetimden ve testlerden geçerse yayımlar. Açık depoda çalışır.
+name: gunluk
+
+on:
+  schedule:
+    - cron: "23 4 * * *"   # her gün 07:23 (Türkiye); Çin sunucusunun yaması o saate çıkmış olur
+  workflow_dispatch:
+
+permissions:
+  contents: write   # paket commit'i
+  issues: write     # haber konusu
+
+concurrency:
+  group: gunluk
+  cancel-in-progress: false
+
+env:
+  LC_ALL: C.UTF-8
+
+jobs:
+  gunluk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # kimlik yalnız push adımında
+
+      - name: Üret ve sına
+        run: python3 gunluk.py --bildirim "$RUNNER_TEMP/bildirim.md"
+
+      - name: Yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add paket oyun.json
+          if git diff --cached --quiet; then echo "değişiklik yok"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Günlük paket: yama $(jq -r .yama paket/surum.json)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+
+      # Aynı başlıklı açık konu varken yenisi açılmaz; "Yama bekliyor" iş düzelince kendiliğinden kapanır.
+      - name: Haber ver
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SONUC: ${{ job.status }}
+        run: |
+          bildirim="$RUNNER_TEMP/bildirim.md"
+          konu() { gh issue list --state open --limit 100 --json number,title | jq -r --arg b "$1" '.[] | select(.title == $b) | .number'; }
+          if [ "$SONUC" = success ]; then
+            for no in $(konu "Yama bekliyor"); do gh issue close "$no" --comment "Günlük iş yeniden sağlam."; done
+          fi
+          [ -s "$bildirim" ] || exit 0
+          baslik=$(head -n 1 "$bildirim")
+          if [ -n "$(konu "$baslik")" ]; then echo "konu zaten açık: $baslik"; exit 0; fi
+          { tail -n +2 "$bildirim"; echo; echo "@${GITHUB_REPOSITORY_OWNER} · $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } |
+            gh issue create --title "$baslik" --body-file -

@@ -152,6 +152,8 @@ def main(argv=None):
             yeni, tanimsiz = degisiklikler(satirlar, paket["herolar"])
             zincir += yeni + [d for d in OYUNDAN.get(ad, []) if d[0] in kaynak]
             bakilacak += [f"{ad} {t} (satır tanınmadı)" for t in tanimsiz]
+        if len(okunan) > 1 and len(zincir) == eldeki:  # bölüm baştan kurulur: biçimi değişen site bilinen düzeltmeleri silmesin
+            raise ValueError(f"{len(okunan)} notun hiçbirinde taban değer okunamadı")
     except (OSError, ValueError, KeyError) as hata:
         print(f"SONUÇ: yama_notu ✗ okunamadı: {type(hata).__name__}: {hata}")
         return 2

@@ -1,5 +1,6 @@
 """uret.py ve lua.py testleri (ağsız): python3 -m unittest -q"""
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -235,6 +236,32 @@ class UretTesti(unittest.TestCase):
         self.assertEqual((paket["sema"], surum["yama"], surum["boyut"]), (uret.SEMA, "7.3", len(metin.encode())))
         kayitlar = [s for s in metin.splitlines() if s.startswith('  {"id"')]
         self.assertEqual(len(kayitlar), 1 + 11 + 14)  # kayıt başına bir satır (git farkı okunur)
+
+    def test_yama_ilerleyince_onceki_paket_kalir(self):
+        cikis = Path(self.gecici.name) / "paket"
+        def kos(yama):
+            cin = json.loads((self.klasor / "cin.json").read_text())
+            (self.klasor / "cin.json").write_text(json.dumps({**cin, "version": yama}))
+            with mock.patch.object(uret, "resim_adresleri", sahte_resim), mock.patch("builtins.print"), \
+                    mock.patch.object(etiket, "oku", return_value={}), mock.patch.object(etki, "oku", return_value=BOS_ETKI), \
+                    mock.patch.object(uret, "denetle", return_value=[]):
+                kod = uret.main(["--kaynak", str(self.klasor), "--cikis", str(cikis)])
+            return kod, json.loads((cikis / "surum.json").read_text())
+        self.assertNotIn("onceki", kos("7.9")[1])
+        eski = (cikis / "veri.json").read_bytes()
+        beklenen = {"yama": "7.9", "sha256": hashlib.sha256(eski).hexdigest()}
+        self.assertEqual(kos("7.10")[1]["onceki"], beklenen)
+        self.assertEqual((cikis / "onceki.json").read_bytes(), eski)
+        kod, surum = kos("7.9")  # kaynak geri sıçradı: yayımlanmaz
+        self.assertEqual((kod, surum["yama"]), (1, "7.10"))
+        (self.klasor / "istatistik.json").write_text('{"data":{"all":{}}}')  # aynı yamanın yeni paketi: önceki yama durur
+        self.assertEqual(kos("7.10")[1]["onceki"], beklenen)
+        with mock.patch.object(uret, "SEMA", uret.SEMA + 1):  # eski şemanın paketi okunamaz: duyurulmaz
+            self.assertNotIn("onceki", kos("7.10")[1])
+
+    def test_yama_sirasi(self):
+        sirali = ["7.3", "7.3a", "7.3b", "7.4", "7.10", "8.1"]
+        self.assertEqual(sorted(reversed(sirali), key=uret.yama_sirasi), sirali)
 
     def test_etiketsiz_hero_gecici_oneri_alir(self):
         p, b = self.uret()

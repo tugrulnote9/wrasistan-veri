@@ -85,6 +85,11 @@ class KomutTesti(unittest.TestCase):
                     mock.patch.dict(yama_notu.OYUNDAN, {"73b": [("Fizz", "hp", 1, can[1], 131), ("Yok", "hp", 1, 1, 2)]}):
                 self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 0)
             self.assertEqual(oyun.oku()["taban"]["Fizz"], {"hiz_taban": [None, 0.658], "hp": [can, [777, 131]]})
+            # Site biçimi değişti, iki nottan hiç değer çıkmadı: bilinen düzeltmeler silinmez.
+            once = oyun.DOSYA.read_text(encoding="utf-8")
+            with mock.patch.object(yama_notu, "notlar", return_value=[("73", ["x"]), ("73a", ["y"])]):
+                self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 2)
+            self.assertEqual(oyun.DOSYA.read_text(encoding="utf-8"), once)
             with mock.patch("ad_ara.indir", side_effect=OSError("ağ yok")):
                 self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 2)
 

@@ -520,6 +520,23 @@ def _onceki(dosya):
     return paket if isinstance(paket, dict) else None
 
 
+def yama_sirasi(yama):
+    """Uygulamadaki YamaArsivi.YAMA_SIRASI'nın karşılığı: 7.3 < 7.3a < 7.4 < 7.10."""
+    return [(1, int(x), "") if x.isdigit() else (0, 0, x) for x in re.findall(r"\d+|[a-z]+", yama)]
+
+
+def onceki_yama(cikis, onceki, paket):
+    """Yama ilerlediyse yerini bırakan paketi onceki.json'a alır; surum.json'un `onceki` alanını döndürür (yoksa None).
+    Uygulama yama değişikliklerini bununla karşılaştırır: başka şemanın paketi okunamayacağı için duyurulmaz."""
+    dosya = cikis / "onceki.json"
+    if onceki and yama_sirasi(onceki["yama"]) < yama_sirasi(paket["yama"]):
+        dosya.write_bytes((cikis / "veri.json").read_bytes())
+    eski = _onceki(dosya)
+    if not eski or eski.get("sema") != SEMA or eski["yama"] == paket["yama"]:
+        return None
+    return {"yama": eski["yama"], "sha256": hashlib.sha256(dosya.read_bytes()).hexdigest()}
+
+
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("--kaynak", type=Path, default=Path("kaynak"))
@@ -529,10 +546,13 @@ def main(argv=None):
     try:
         if g.indir:
             indir(g.kaynak)
-        paket, bulgular = uret(g.kaynak, onceki=_onceki(g.cikis / "veri.json"))
+        onceki = _onceki(g.cikis / "veri.json")
+        paket, bulgular = uret(g.kaynak, onceki=onceki)
     except Exception as hata:  # noqa: BLE001 — kaynak biçimi değişti: paket yazılmaz, son sağlam paket kalır
         print(f"SONUÇ: uret ✗ kaynak okunamadı ya da biçimi değişti: {type(hata).__name__}: {hata}")
         return 2
+    if onceki and yama_sirasi(paket["yama"]) < yama_sirasi(onceki.get("yama", "")):
+        bulgular.append(("✗", f"yama geriledi: {onceki['yama']} → {paket['yama']}"))
     for seviye, ileti in bulgular:
         print(seviye, ileti)
     hatalar = sum(s == "✗" for s, _ in bulgular)
@@ -547,9 +567,10 @@ def main(argv=None):
     ayni = veri.exists() and veri.read_text(encoding="utf-8") == metin and _surum_ozutu(surum_dosyasi) == ozut
     if not ayni:
         g.cikis.mkdir(parents=True, exist_ok=True)
+        eski = onceki_yama(g.cikis, onceki, paket)
         veri.write_text(metin, encoding="utf-8")
         surum = {"sema": SEMA, "yama": paket["yama"], "uretim": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-                 "sha256": ozut, "boyut": len(metin.encode())}
+                 "sha256": ozut, "boyut": len(metin.encode()), **({"onceki": eski} if eski else {})}
         surum_dosyasi.write_text(json.dumps(surum, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     uyari = sum(s == "⚠" for s, _ in bulgular)
     print(f"SONUÇ: uret ✓ {ozet} · {len(metin.encode()) // 1024} KB · ⚠ {uyari}" + (" · değişmedi" if ayni else ""))
