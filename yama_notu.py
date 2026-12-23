@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Veriyi resmî Türkçe yama notlarından günceller (README "Yama notundan güncelleme"; WRAsistan K-59, P2-10).
 
-Kullanım: python3 yama_notu.py [--kaynak DİZİN] [--paket DOSYA]
+Kullanım: python3 yama_notu.py [--dene] [--kaynak DİZİN] [--paket DOSYA]      (--dene: dosya yazmaz; bütün satırları durumuyla basar)
 Ağ ister. Kaynağın yamasından bugüne bütün notları (7.3, 7.3a…) sırayla okur; resmî dosyanın gerisinde kaldığı taban değerleri
 oyun.json'un `taban` bölümüne, yetenek, eşya ve rün sayılarını not.json'a yazar (ikisi de her seferinde baştan kurulur).
 Kararsız kaldığı satıra dokunmaz: taban satırı "bakılacak" diye yazılır, ötekiler not.json'un `satir` listesine girer.
@@ -166,6 +166,7 @@ def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("--kaynak", type=Path, default=Path("kaynak"))
     a.add_argument("--paket", type=Path, default=Path("paket/veri.json"))
+    a.add_argument("--dene", action="store_true")
     g = a.parse_args(argv)
     try:
         paket = json.loads(g.paket.read_text(encoding="utf-8"))
@@ -188,8 +189,9 @@ def main(argv=None):
         return 2
     duzeltme, ayrik = karsilastir(zincir, kaynak)
     veri[oyun.TABAN] = duzeltme
-    oyun.yaz(veri)
-    not_esle.yaz(islenen)
+    if not g.dene:
+        oyun.yaz(veri)
+        not_esle.yaz(islenen)
     for hero, alanlar in sorted(duzeltme.items()):
         if degisen := [f"{k} {e} → {y}" for k, (e, y) in alanlar.items() if k != "hiz_taban"]:
             print("·", hero, " · ".join(degisen))
@@ -198,16 +200,16 @@ def main(argv=None):
     for tur, kayitlar in islenen["deger"].items():
         for i, yerler in kayitlar.items():
             print("·", i, " · ".join(f"{yer} {ilk} → {son}" for yer, (ilk, son) in yerler.items()))
-    son = [x for x in islenen["satir"] if x["yama"] == islenen["yama"]]
+    son = [x for x in islenen["satir"] if g.dene or x["yama"] == islenen["yama"]]
     for x in son:
-        print(f"⚠ sayıya işlenmedi ({x['durum']}) {x['id']} {x['alt']} · {x['metin']}")
+        print(f"⚠ sayıya işlenmedi {x['yama']} ({x['durum']}) {x['id']} {x['alt']} · {x['metin']}")
     hizsiz = sorted(set(kaynak) - {h for h, k in duzeltme.items() if "hiz_taban" in k})
     if hizsiz:
         print("⚠ taban saldırı hızı bilinmiyor:", ", ".join(hizsiz))
     print(f"SONUÇ: yama_notu ✓ {len(okunan)} not ({okunan[0][0]}–{okunan[-1][0]}) · {len(zincir) - eldeki} değer okundu · düzeltilen "
           f"{sum(k != 'hiz_taban' for v in duzeltme.values() for k in v)} taban değer, {len(kaynak) - len(hizsiz)} saldırı hızı · "
           f"bakılacak {len(bakilacak) + len(ayrik)} · yetenek, eşya, rün {sum(len(y) for k in islenen['deger'].values() for y in k.values())} "
-          f"değer, sayıya işlenmeyen {len(islenen['satir'])} satır (son notta {len(son)})")
+          f"değer, sayıya işlenmeyen {len(islenen['satir'])} satır (son notta {sum(x['yama'] == islenen['yama'] for x in son)})")
     return 0
 
 
