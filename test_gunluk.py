@@ -21,6 +21,13 @@ class HaberTesti(unittest.TestCase):
         self.assertIsNone(gunluk.haber(paket(), paket()))
         self.assertIsNone(gunluk.haber(paket(gecici=["Zed"]), paket(gecici=["Zed"])))  # her gün yeniden söylenmez
 
+    def test_yeni_yamanin_islenmeyen_satirlari(self):
+        satir = [{"yama": y, "id": "Kayle", "alt": "İLAHİ YÜKSELİŞ", "metin": m} for y, m in (("7.4", "Menzil: 1 → 2"), ("7.3", "Eski: 1 → 2"))]
+        with mock.patch("not_esle.oku", return_value={"satir": satir}):
+            h = gunluk.haber(paket(), paket("7.4"))
+            self.assertIn("- Kayle · İLAHİ YÜKSELİŞ · Menzil: 1 → 2", h)
+            self.assertNotIn("Eski", h)
+
     def test_yeni_yama_ve_gecici(self):
         self.assertEqual(gunluk.haber(paket(), paket("7.4")).splitlines()[0], "Yama 7.4: yayımlandı")
         h = gunluk.haber(paket(gecici=["Zed"]), paket(gecici=["Zed", "Lulu"])).splitlines()

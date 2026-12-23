@@ -15,7 +15,7 @@ python3 etki.py ozet|metin|denetle|muhurle     # eşya ve rün etkileri (aşağ�
 python3 ad_ara.py [AD…]                        # Türkçe adı bulunmayanı resmî yama notlarında arar (ağ ister)
 python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamalarının Türkçesi (aşağıda "Açıklama metinleri")
 python3 pasif.py ozet|ekle|denetle             # eşya ve rün pasiflerinin sayısı (aşağıda "Pasifler")
-python3 yama_notu.py  # resmî yama notlarından eskimiş taban değerler ve taban saldırı hızı (aşağıda "Yama notundan taban değer")
+python3 yama_notu.py  # resmî yama notlarından taban değer, yetenek, eşya ve rün sayıları (aşağıda "Yama notundan güncelleme")
 python3 oyun.py al DOSYA --yama 7.3 | denetle  # oyunun ekranından okunan değerler (aşağıda "Oyundan okunan değerler")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
 python3 komsu.py [AD…]                         # sinyalce en yakın üç mühürlü kayıt (aşağıda "Günlük iş")
@@ -27,10 +27,10 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 
 ## Günlük iş
 
-`.github/workflows/gunluk.yml` her gün 07:23'te `gunluk.py`'yi çalıştırır: kaynakları indirir, yama notlarından taban değerleri yeniler (`yama_notu.py`), paketi üretir, testleri koşar. Hepsi geçerse `paket/` ve `oyun.json` commit'lenir; geçmezse yayımlanmaz, uygulama son sağlam paketle sürer.
+`.github/workflows/gunluk.yml` her gün 07:23'te `gunluk.py`'yi çalıştırır: kaynakları indirir, yama notlarını işler (`yama_notu.py`), paketi üretir, testleri koşar. Hepsi geçerse `paket/`, `oyun.json` ve `not.json` commit'lenir; geçmezse yayımlanmaz, uygulama son sağlam paketle sürer.
 
 - **Haber GitHub konusuyla verilir:** paket yayımlanamadıysa "Yama bekliyor" (iş düzelince kendiliğinden kapanır); yeni yamada ya da yeni geçici kayıt çıkınca "Yama 7.4: …".
-- **Yama notu okunamazsa iş durmaz:** eldeki taban değerler sürer. Notların hiçbirinden değer çıkmazsa site biçimi değişmiştir, bilinen düzeltmeler silinmez.
+- **Yama notu okunamazsa iş durmaz:** eldeki düzeltmeler sürer. Notların hiçbirinden değer çıkmazsa site biçimi değişmiştir, bilinen düzeltmeler silinmez.
 - **Yeni kayıt geçicidir:** etiketi sinyalden gelir. Oturumda kesinleştirirken `komsu.py` geçici kaydı sinyalce en yakın üç mühürlü kayıtla yan yana basar; şiddet onlarla kıyaslanarak yazılır. Etiketi yazmaz.
 
 ## Kaynaklar
@@ -71,9 +71,18 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 - **`al`** okuma dosyasını (`{"esyalar":[{id,fiyat,ozellik,metin}],"runler":[{id,metin}]}`) alır, sayıları kaynağa bağlar (`bagla`: değer, sonra birim, sonra eldeki sıra). Bağlanamayan sayı ✗: `duzelt` ya da `ek` yazılır, `al` yinelenir.
 - **`denetle`** paketi okumayla karşılaştırır: aynı yamada her fark ✗. Paket yeni yamaya geçmişse farklar ⚠: yeniden okunacakların listesi.
 
-## Yama notundan taban değer
+## Yama notundan güncelleme
 
-`yama_notu.py` (WRAsistan K-59). Resmî hero dosyası küçük yamaların gerisinde kalır ve taban saldırı hızını hiç yazmaz; ikisi de yamanın resmî Türkçe notlarından (7.3, 7.3a…) gelir. Günlük iş çalıştırır (elle de çalışır), `oyun.json`'un `taban` bölümünü baştan kurar: hero → alan → `[kaynak, nottaki]` (`{"Irelia":{"ad":[[58,4.55],[62,4.55]],"hiz_taban":[null,0.656]}}`); `menzil` wiki'nin saldırı menzilini düzeltir.
+`yama_notu.py` (WRAsistan K-59, K-64). Resmî dosyalar küçük yamaların gerisinde kalır; resmî Türkçe yama notu hepsini yazar. Komut kaynağın yamasından bugüne yayımlanmış bütün notları (7.3, 7.3a… 7.3i) sırayla işler, düzeltmeleri her seferinde baştan kurar. Kaynak 7.3 derken paket son işlenen notun adını taşır (`7.3i`); kaynak 7.4'e geçince pencere 7.4'ten başlar. Elle iş yoktur.
+
+- **Okuma (`not_sayfa.py`):** satırın kaydı sayfanın başlıklarından bulunur: bölüm (şampiyon, eşya, rün) → kayıt → yetenek ya da pasif. Oyun modları (AAA ARAM), kuleler, canavarlar ve büyüler dışarıdadır. Tanınmayan başlığın altı önceki kayda yazılmaz.
+- **Yer bulma (`not_esle.py`):** satırın adı yalnız adayları seçer (bekleme süresi, mana, hasar, iyileştirme, kalkan, oran; eşyada fiyat, özellik, pasifin sayısı). Yer, değeri tutan adaydır: nottaki eski ya da yeni değer orada durmalıdır. İki aday tutarsa ya da yarısı eski yarısı yeniyse yazılmaz.
+- **Zincir:** notlar sondan başa okunur, her not kendinden sonrakinin eski değerini görür; kaynak kaç yama geride olursa olsun son değere yetişir. Zincirde boşluk varsa (yazılmamış bir değişiklik) eski not o yere yazamaz.
+- **Katman (`not.json`):** `deger`: tür → id → yer → `[nottan önceki, son]`; sıra: kaynak → oyunda okunan → yama notu. Veri "önceki" değerden ayrılırsa düzeltme düşer, ⚠ çıkar, sonraki günlük iş yeniler. Eşya ve rün pasifinin sayısı `metin.json`'un sayı sırasıyla yazılır: açıklama da hesap da aynı sayıyı okur.
+- **Sayıya işlenmeyen satır kaybolmaz:** hesabın saymadığı değişiklik (menzil, yavaşlatma süresi, canavarlara hasar…) `not.json`'un `satir` listesine, son yamanınkiler paketin `yama_notu` alanına ve günlük işin konusuna girer.
+- **Sınama:** `test_not.py` dokuz gerçek notla (7.3a–7.3i). Bütün değerler 7.3a'nın öncesine alınınca 161 değerin 157'si kendiliğinden bugünküne yetişir; kalanı yazılmaz, yanlış yazılan yoktur.
+
+**Taban değerler** ayrı tabloyla okunur ve `oyun.json`'un `taban` bölümüne yazılır: hero → alan → `[kaynak, nottaki]` (`{"Irelia":{"ad":[[58,4.55],[62,4.55]],"hiz_taban":[null,0.656]}}`); `menzil` wiki'nin saldırı menzilini düzeltir.
 
 - **Okuma:** yalnız hero adının altındaki "Taban Nitelikler" bölümü; satır adı `ALAN` tablosundadır. Notun kendi yazım yanlışı `YAZIM`'dadır.
 - **Güvenli yazım:** kaynak notun son değerindeyse iş yoktur; eski ya da ara değerindeyse son değer yazılır; hiçbiri değilse dokunulmaz, "bakılacak" çıkar. Paket üretilirken kaynak kayıttaki değerden ayrılırsa nottaki düşer, ⚠ çıkar: sonraki günlük iş yeniler.
@@ -87,12 +96,13 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | Alan | Anlam |
 |---|---|
 | `sema` | şema sürümü; uygulama tanımadığı sürümü yüklemez |
-| `yama` | oyun yaması (Çin resmî listesi) |
+| `yama` | oyun yaması: Çin resmî listesi, işlenen yama notu ondan yeniyse notun adı (`7.3i`) |
 | `buyume` | 15 sayı: seviye n değeri = taban + artış × `buyume[n−1]` (bütün herolarda aynı; 0 … 14) |
 | `herolar[]` | `id` (İngilizce, kalıcı), `ad`, `unvan` (Türkçe), `koridorlar` (`top` `jungle` `mid` `ad` `support`), `roller` (`assassin` `fighter` `mage` `marksman` `support` `tank`), `resim` (adres ya da null), `no` (oyun içi sayı), `etiket` ve `yapi` (aşağıda "Etiketler"), `gecici` (etiket sinyalden önerildi ya da mühründen sonra yetenek değişti), `kaynak` (`mana` ya da `yok`: resmî hero dosyasının `mp` alanından; enerji, can ya da öfke kullanan hero `yok`), `yetenek`, `yetenek_metin`, `yetenek_resim` (yuva `I` `1`–`4` → Türkçe ad, açıklama, simge adresi; aşağıda "Yetenekler"), `taban` (ya da null) ve `sayi` (aşağıda "Sayılar"), `menzil` (aşağıda "Menzil") |
 | `esyalar[]` | `id` (İngilizce addan), `ad` (Türkçe, yoksa İngilizce), `ad_en`, `fiyat` (toplam altın), `kademe` (1–4), `turler` (`physical` `magical` `defense` `support`; hasar türü özellikten gelir, hasar özelliği yoksa wiki menüsünden), `bot`, `ozellik` (wiki kısaltması → sayı: `ad` `ah` `ap` `armor` `armpen` `armpenflat` `as` `crit` `hp` `hp5` `hsp` `lifesteal` `mana` `mp5` `mpen` `mpenflat` `mr` `ms` `msflat` `omnivamp` `tenacity`), `tarif` (alt eşya id'leri), `sinir` (aynı gruptan tek eşya), `donusur` (dönüştüğü eşyanın id'si ya da null), `resim`, `etki` (anahtar → 1–3; aşağıda "Etkiler"), `birikir` (null ya da `{tur, ozellik}`; aşağıda "Biriken eşya"), `gecici`, `metin` (Türkçe açıklama, satır başına bir etki; yoksa null) ve `metin_eski` (kaynak anlatım değişti, metin önceki paketten; aşağıda "Açıklama metinleri"), `pasif[]` (aşağıda "Pasifler"; alanlar `tur` `kim` `taban` `oran` `olcu` `kat` `tetik` `n` `pencere` `cd` `sure` `birikim`) |
 | `runler[]` | `id`, `ad`, `ad_en`, `yol` (`keystone` `domination` `precision` `resolve` `sorcery`), `yuva` (anahtar rün 0, öteki 1–3), `resim`, `etki`, `gecici`, `metin`, `metin_eski`, `pasif[]` |
 | `istatistik` | koridor → hero id → `[kazanma %, seçilme %, yasak %]` |
+| `yama_notu[]` | önceki yamadan (`surum.json` `onceki`) sonra değişip sayıya işlenmeyen satırlar: `yama`, `tur` (`hero` `esya` `run`), `id`, `satir` |
 
 `surum.json`: `sema`, `yama`, `uretim` (UTC), `sha256` ve `boyut` (`veri.json`'un baytları); varsa `onceki`: `{yama, sha256}`, bir önceki yamanın son paketi (`onceki.json`). Uygulama yamada değişenleri ikisini karşılaştırarak listeler. Yama ilerleyince `uret.py` yazar; şeması eskiyse duyurulmaz.
 
@@ -106,7 +116,7 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 
 ## Sayılar
 
-`sayi.py`. Resmî hero dosyasından, her üretimde yeniden okunur; elle yazılmış sayı yoktur. Taban değerin düzeltmesi: "Yama notundan taban değer".
+`sayi.py`. Resmî hero dosyasından, her üretimde yeniden okunur; elle yazılmış sayı yoktur. Taban değerin düzeltmesi: "Yama notundan güncelleme".
 
 `taban`: alan → `[seviye 1, seviye başına artış]`: `ad` `hp` `zirh` `direnc` `mana` (manasızda yok) `can_yen` `mana_yen` `hiz` (ek saldırı hızı, yüzde); tek değer: `yuru` (hareket hızı), `hiz_taban` (taban saldırı hızı). Saldırı hızı = `hiz_taban` × (1 + ek yüzde): eşyadan gelen ek de aynı tabanla çarpılır. Taban heroya özgüdür ve yama notundan gelir; oyunda Garen, Vel'Koz, Malphite ve Maokai seviye 1 ve 15'te birebir tuttu (22.12.2026). Can, mana, zırh, direnç, saldırı gücü ve yenilenmeler de oyunda tuttu (oyun küsuratı yukarı yuvarlar); hareket hızı da tuttu (Garen koridorda 350; üste oyun geçici hız artışıyla ≈ 200 fazla gösterir).
 

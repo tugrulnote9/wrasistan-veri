@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -64,12 +65,15 @@ class KarsilastirmaTesti(unittest.TestCase):
 
 class KomutTesti(unittest.TestCase):
     def test_iki_kez_calisinca_ayni(self):
-        with tempfile.TemporaryDirectory() as k, mock.patch.object(oyun, "DOSYA", Path(k) / "oyun.json"), mock.patch("builtins.print") as yazdir:
+        with tempfile.TemporaryDirectory() as k, mock.patch.object(oyun, "DOSYA", Path(k) / "oyun.json"), \
+                mock.patch.object(yama_notu.not_esle, "DOSYA", Path(k) / "not.json"), mock.patch("builtins.print") as yazdir, \
+                mock.patch.object(yama_notu, "sayilar", lambda klasor, paket, okunan: {**yama_notu.not_esle.BOS, "yama": okunan[-1][0]}):
             k = Path(k)
             (k / "hero").mkdir()
             (k / "hero" / "3.json").write_text(json.dumps({"hero": AHRI_HERO}))
             (k / "menzil.json").write_text(json.dumps({"3": {"v": 125}}))
             (k / "veri.json").write_text(json.dumps({"yama": "7.3", "herolar": HEROLAR[2:]}))
+            (k / "cin.json").write_text('{"version": "7.3"}')
             oyun.yaz({**oyun.oku(), "yama": "7.3", "yetenek": {"Fizz": {"1": {"cd": [7, 6]}}}})
             can = yama_notu.kaynak_degerleri(k, HEROLAR[2:])["Fizz"]["hp"]
             sayfalar = {"": "wild-rift-patch-notes-7-3 news/game-updates/wild-rift-patch-notes-7-3b news/game-updates/wild-rift-patch-notes-7-2a",
@@ -78,20 +82,34 @@ class KomutTesti(unittest.TestCase):
                 ciktilar = [(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), oyun.DOSYA.read_text(encoding="utf-8")) for _ in "ab"]
             self.assertEqual(ciktilar[0], ciktilar[1])
             self.assertEqual((ciktilar[0][0], oyun.oku()["taban"]["Fizz"]["hp"], oyun.oku()["yetenek"]["Fizz"]), (0, [can, [777, can[1]]], {"1": {"cd": [7, 6]}}))
-            self.assertIn("1 not (73b–73b)", yazdir.call_args.args[0])
+            self.assertIn("1 not (7.3b–7.3b)", yazdir.call_args.args[0])
             # Yeni notlar taban saldırı hızını yazmıyor: eldeki kalır; oyundan okunan, kendi notundan sonra girer.
             oyun.yaz({**oyun.oku(), "taban": {"Fizz": {"hiz_taban": [None, 0.658]}}})
             with mock.patch("ad_ara.indir", lambda adres: sayfalar[adres.split("game-updates/")[1]]), \
-                    mock.patch.dict(yama_notu.OYUNDAN, {"73b": [("Fizz", "hp", 1, can[1], 131), ("Yok", "hp", 1, 1, 2)]}):
+                    mock.patch.dict(yama_notu.OYUNDAN, {"7.3b": [("Fizz", "hp", 1, can[1], 131), ("Yok", "hp", 1, 1, 2)]}):
                 self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 0)
             self.assertEqual(oyun.oku()["taban"]["Fizz"], {"hiz_taban": [None, 0.658], "hp": [can, [777, 131]]})
             # Site biçimi değişti, iki nottan hiç değer çıkmadı: bilinen düzeltmeler silinmez.
             once = oyun.DOSYA.read_text(encoding="utf-8")
-            with mock.patch.object(yama_notu, "notlar", return_value=[("73", ["x"]), ("73a", ["y"])]):
+            with mock.patch.object(yama_notu, "notlar", return_value=[("7.3", "x"), ("7.3a", "y")]):
                 self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 2)
             self.assertEqual(oyun.DOSYA.read_text(encoding="utf-8"), once)
             with mock.patch("ad_ara.indir", side_effect=OSError("ağ yok")):
                 self.assertEqual(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), 2)
+
+
+
+class NotlarTesti(unittest.TestCase):
+    def test_kaynagin_yamasindan_bugune(self):
+        """Kaynak 7.3 derken 7.4'ün notu işlenir; eski yama ve günü gelmemiş not alınmaz."""
+        ad = "news/game-updates/wild-rift-patch-notes-7-"
+        sayfalar = {"": " ".join(ad + x for x in ("2e", "10", "4", "3b", "3", "11"))}
+        for x, gun in (("2e", "01"), ("3", "02"), ("3b", "03"), ("4", "04"), ("10", "05"), ("11", "20")):
+            sayfalar[f"wild-rift-patch-notes-7-{x}/"] = f'<time dateTime="2026-12-{gun}T10:00:00.000Z"><time dateTime="2026-01-01T10:00:00.000Z">'
+        with mock.patch("ad_ara.indir", lambda adres: sayfalar[adres.split("game-updates/")[1]]):
+            simdi = datetime(2026, 12, 5, 10, tzinfo=timezone.utc)
+            self.assertEqual([k for k, _ in yama_notu.notlar("7.3", simdi)], ["7.3", "7.3b", "7.4", "7.10"])
+        self.assertTrue(yama_notu.yayinda("tarihsiz", simdi))
 
 
 if __name__ == "__main__":

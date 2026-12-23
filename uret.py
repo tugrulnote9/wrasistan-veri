@@ -28,11 +28,13 @@ import etki
 import lua
 import menzil
 import metin as aciklama
+import not_esle
 import oyun
 import pasif
 import resmi
 import sayi
 import yetenek
+from ad_ara import yama_sirasi
 
 SEMA = 15
 WIKI = "https://wiki.leagueoflegends.com/en-us"
@@ -451,7 +453,7 @@ def json_yaz(paket):
     return "\n".join(satirlar + ["}"]) + "\n"
 
 
-def esya_run(klasor, tr_esya, tr_run, okunan=None):
+def esya_run(klasor, tr_esya, tr_run, okunan=None, notlar=not_esle.BOS):
     """(wiki eşya tablosu, eşyalar, rünler, resmî bulgular, rün eşlemesi); etki.py aynı kayıtları paketi üretmeden okur.
     Eşya fiyatı, özellikleri ve tarifi ile rün yeri resmî dosyadan yazılır (K-13), oyunda farklı okunan
     alan oyundakidir (K-56; `okunan`: oyun.json yerine); resmî dosya yoksa ✗."""
@@ -463,26 +465,27 @@ def esya_run(klasor, tr_esya, tr_run, okunan=None):
     def oku(ad):
         return json.loads((klasor / ad).read_text(encoding="utf-8"))
     bulgular = resmi.uygula(e, tablo, oku("resmi-esya.json")["equipList"])
-    bulgular += oyun.uygula(e, okunan)
+    bulgular += oyun.uygula(e, okunan) + not_esle.esyaya(e, notlar)
     hasar_turu(e)
     run_bulgu, run_esleme = resmi.run_uygula(r, oku("resmi-run.json")["runeList"], pc_adlari(klasor))
     return tablo, e, r, bulgular + run_bulgu, run_esleme
 
 
-def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinler=None, onceki=None, pasifler=None):
-    """onceki: son sağlam paket; kaynağı eksik kalan yetenek ve açıklama oradan sürer."""
+def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinler=None, onceki=None, pasifler=None,
+         notlar=not_esle.BOS):
+    """onceki: son sağlam paket; kaynağı eksik kalan yetenek ve açıklama oradan sürer. notlar: not.json (yama notlarından)."""
     onceki = onceki or {}
     def j(ad, yoksa=None):
         dosya = klasor / ad
         return yoksa if yoksa is not None and not dosya.exists() else json.loads(dosya.read_text(encoding="utf-8"))
     cin = j("cin.json")
     tr_esya, tr_run = turkce_adlar(klasor)
-    tablo, e, r, resmi_bulgu, run_esleme = esya_run(klasor, tr_esya, tr_run)
+    tablo, e, r, resmi_bulgu, run_esleme = esya_run(klasor, tr_esya, tr_run, notlar=notlar)
     adres = resim_bul([x["resim"] for x in e + r])
     for x in e + r:
         x["resim"] = adres.get(x["resim"], x["resim"])
     paket = {
-        "sema": SEMA, "yama": str(cin.get("version", "")),
+        "sema": SEMA, "yama": yama_adi(str(cin.get("version", "")), notlar["yama"]),
         "herolar": hero_listesi(klasor), "esyalar": e, "runler": r,
         "istatistik": istatistik(j("istatistik.json")),
     }
@@ -491,6 +494,8 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
     bulgular += etki.paket_etkileri(e, r, wiki, etkiler)
     esya_esleme = resmi.esle(e, tablo, j("resmi-esya.json", {}).get("equipList", ()))
     kaynak = aciklama.kaynaklar(e, r, esya_esleme, run_esleme, wiki)
+    metinler, not_bulgu = not_esle.metne(metinler or aciklama.oku(), kaynak, notlar)
+    bulgular += not_bulgu
     bulgular += aciklama.uygula(e, "esya", kaynak, metinler, onceki.get("esyalar"))
     bulgular += aciklama.uygula(r, "run", kaynak, metinler, onceki.get("runler"))
     for liste, tur, alan in ((e, "esya", "esyalar"), (r, "run", "runler")):
@@ -499,7 +504,8 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
     bulgular += yetenek.uygula(paket["herolar"], j("yetenek.json", {}), j("dd-yetenek.json", {}), onceki.get("herolar"))
     paket["buyume"], sayi_bulgu = sayi.paket_sayilari(paket["herolar"], klasor)
     menziller = j("menzil.json", {})
-    bulgular += sayi_bulgu + oyun.taban_uygula(paket["herolar"], menziller) + oyun.yetenekler_uygula(paket["herolar"])
+    bulgular += sayi_bulgu + oyun.taban_uygula(paket["herolar"], menziller) + oyun.yetenekler_uygula(paket["herolar"]) + \
+        not_esle.heroya(paket["herolar"], notlar)
     bulgular += menzil.uygula(paket["herolar"], menziller, j("dd-menzil.json", {}), onceki.get("herolar"))
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
                                                     paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})
@@ -520,9 +526,9 @@ def _onceki(dosya):
     return paket if isinstance(paket, dict) else None
 
 
-def yama_sirasi(yama):
-    """Uygulamadaki YamaArsivi.YAMA_SIRASI'nın karşılığı: 7.3 < 7.3a < 7.4 < 7.10."""
-    return [(1, int(x), "") if x.isdigit() else (0, 0, x) for x in re.findall(r"\d+|[a-z]+", yama)]
+def yama_adi(kaynak, notta):
+    """Kaynak küçük yamaları saymaz ("7.3"); işlenen son notun adı ondan yeniyse paket onun adını taşır ("7.3i")."""
+    return notta if notta and yama_sirasi(kaynak) < yama_sirasi(notta) else kaynak
 
 
 def onceki_yama(cikis, onceki, paket):
@@ -547,7 +553,10 @@ def main(argv=None):
         if g.indir:
             indir(g.kaynak)
         onceki = _onceki(g.cikis / "veri.json")
-        paket, bulgular = uret(g.kaynak, onceki=onceki)
+        notlar = not_esle.oku()
+        paket, bulgular = uret(g.kaynak, onceki=onceki, notlar=notlar)
+        ilerledi = onceki and yama_sirasi(onceki["yama"]) < yama_sirasi(paket["yama"])
+        paket["yama_notu"] = not_esle.yamada(notlar, (onceki if ilerledi else _onceki(g.cikis / "onceki.json") or {}).get("yama"), paket)
     except Exception as hata:  # noqa: BLE001 — kaynak biçimi değişti: paket yazılmaz, son sağlam paket kalır
         print(f"SONUÇ: uret ✗ kaynak okunamadı ya da biçimi değişti: {type(hata).__name__}: {hata}")
         return 2

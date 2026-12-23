@@ -8,8 +8,8 @@ import ad_ara
 class AdAraTesti(unittest.TestCase):
     def test_yama_adlari(self):
         y = ad_ara.yamalar("news/game-updates/wild-rift-4-3a-yama-notlari news/game-updates/wild-rift-patch-notes-53b "
-                           "news/game-updates/wild-rift-patch-notes-7-3 news/game-updates/patch-7-2-ranked-changes")
-        self.assertEqual(sorted(y), ["43a", "53b", "73"])
+                           "news/game-updates/wild-rift-patch-notes-7-3 news/game-updates/wild-rift-patch-notes-7-10 news/game-updates/patch-7-2-ranked-changes")
+        self.assertEqual(sorted(y), ["4.3a", "5.3b", "7.10", "7.3"])
 
     def test_satir_ve_esleme(self):
         en = ad_ara.satirlar("<script>x</script><h4>Brutal</h4><li>Damage: 5 → 7</li><h4>Tyrant</h4><li>9</li>")

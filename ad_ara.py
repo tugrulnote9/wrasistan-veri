@@ -26,12 +26,17 @@ def indir(adres):
 
 
 def yamalar(liste):
-    """Liste sayfası → yama ("73a") → sayfa adı; Türkçe eski sayfaların adı `…-yama-notlari` ile biter."""
+    """Liste sayfası → yama ("7.3a") → sayfa adı; Türkçe eski sayfaların adı `…-yama-notlari` ile biter."""
     sonuc = {}
     for s in re.findall(r"news/game-updates/([a-z0-9-]+)", liste):
-        if m := re.search(r"wild-rift-(?:patch-(?:notes-)?)?(\d)-?(\d)([a-z]?)(?:-yama-notlari)?$", s):
-            sonuc["".join(m.groups())] = s
+        if m := re.search(r"wild-rift-(?:patch-(?:notes-)?)?(\d)(?:-(\d{1,2})|(\d))([a-z]?)(?:-yama-notlari)?$", s):
+            sonuc[f"{m[1]}.{m[2] or m[3]}{m[4]}"] = s
     return sonuc
+
+
+def yama_sirasi(yama):
+    """Uygulamadaki YamaArsivi.YAMA_SIRASI'nın karşılığı: 7.3 < 7.3a < 7.4 < 7.10."""
+    return [(1, int(x), "") if x.isdigit() else (0, 0, x) for x in re.findall(r"\d+|[a-z]+", yama)]
 
 
 def satirlar(sayfa):
@@ -61,7 +66,7 @@ def main(argv=None):
     adlar, bulunan = g.ad or eksikler(), {}
     try:
         tr, en = (yamalar(indir(SITE % d)) for d in DILLER)
-        ortak = sorted(set(tr) & set(en), reverse=True)
+        ortak = sorted(set(tr) & set(en), key=yama_sirasi, reverse=True)
         with ThreadPoolExecutor(6) as havuz:
             sayfalar = list(havuz.map(lambda k: [satirlar(indir(SITE % d + s[k] + "/")) for d, s in zip(DILLER, (tr, en))], ortak))
     except OSError as hata:

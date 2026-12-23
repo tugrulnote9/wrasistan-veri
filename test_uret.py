@@ -131,6 +131,7 @@ def sahte_resim(adlar):
     return {a: "https://wiki/" + a for a in adlar if "Boots" not in a}
 
 
+@mock.patch.object(uret.not_esle, "oku", lambda: uret.not_esle.BOS)  # günlük işin not.json'una bağlı olmasın
 class UretTesti(unittest.TestCase):
     def setUp(self):
         self.gecici = tempfile.TemporaryDirectory()
@@ -258,6 +259,10 @@ class UretTesti(unittest.TestCase):
         self.assertEqual(kos("7.10")[1]["onceki"], beklenen)
         with mock.patch.object(uret, "SEMA", uret.SEMA + 1):  # eski şemanın paketi okunamaz: duyurulmaz
             self.assertNotIn("onceki", kos("7.10")[1])
+
+    def test_yama_adi_islenen_nottan(self):
+        self.assertEqual([uret.yama_adi("7.3", n) for n in ("7.3i", "", "7.2e", "7.4")], ["7.3i", "7.3", "7.3", "7.4"])
+        self.assertEqual(uret.yama_adi("7.4", "7.3i"), "7.4")  # kaynak yeni yamaya geçti
 
     def test_yama_sirasi(self):
         sirali = ["7.3", "7.3a", "7.3b", "7.4", "7.10", "8.1"]

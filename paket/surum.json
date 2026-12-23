@@ -1,7 +1,11 @@
 {
  "sema": 15,
- "yama": "7.3",
- "uretim": "2026-12-23T11:40Z",
- "sha256": "141e7acea483a186aba8262fa452b9721436053b984ee5f7916ced5e054ddb3e",
- "boyut": 608251
+ "yama": "7.3i",
+ "uretim": "2026-12-23T16:07Z",
+ "sha256": "3b6a954e7907a076d3d626cbb93e45cd4673a0614a847d46934508a593fed3ac",
+ "boyut": 608733,
+ "onceki": {
+  "yama": "7.3h",
+  "sha256": "95b96c39bb1a10ad3e2bb2b7432a2118030bd0df69b4492dac0f9fad42bcfa6b"
+ }
 }
