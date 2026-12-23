@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
+import not_sayfa
 import oyun
 import yama_notu
 from test_uret import AHRI_HERO
@@ -16,7 +17,10 @@ UZUN = "Oyunun erken safhalarında zorlandığı için dayanıklılığını bir
 
 
 def oku(*satirlar):
-    return yama_notu.degisiklikler(satirlar, HEROLAR)
+    """Değişiklik satırı maddedir; gerisi başlık ya da açıklama."""
+    sayfa = "<body>" + "".join(f"<li>{s}</li>" if ": " in s else f"<p>{s}</p>" for s in satirlar)
+    paket = {"herolar": [{**h, "yetenek": {}} for h in HEROLAR], "esyalar": [{"id": "hancer", "ad": "Hançer", "metin": ""}], "runler": []}
+    return yama_notu.degisiklikler(not_sayfa.oku(sayfa, paket).satirlar)
 
 
 class OkumaTesti(unittest.TestCase):
@@ -30,12 +34,15 @@ class OkumaTesti(unittest.TestCase):
         self.assertEqual(tanimsiz, [])
 
     def test_bolum_yalniz_heronun(self):
-        self.assertEqual(oku("FIZZ", "Taban Nitelikler", "Taban Can: 1 → 2", "ÇEVİK DÖVÜŞÇÜ", "Taban Can: 3 → 4",  # yetenek
+        self.assertEqual(oku("ŞAMPİYONLAR", "FIZZ", "Taban Nitelikler", "Taban Can: 1 → 2", "ÇEVİK DÖVÜŞÇÜ", "Taban Can: 3 → 4",  # yetenek
                              "HANÇER", "Taban Nitelikler", "Taban Can: 5 → 6",  # eşya, heronun ardından
                              "FIZZ", "Süper Minyonlar", "Taban Can: 800 → 1100"), ([("Fizz", "hp", 0, 1, 2)], []))
+        # 6.0 büyük yaması: "Taban Nitelikler" başlığı yok, iki değişiklik tek satırda.
+        self.assertEqual(oku("Dayanıklılık Değişiklikleri: Şampiyon Nitelikleri", "FIZZ", "Taban Can: 610 → 630; Seviye Başına Can: 125 → 140", "Zırh Delme: 1 → 2"),
+                         ([("Fizz", "hp", 0, 610, 630), ("Fizz", "hp", 1, 125, 140)], []))
 
     def test_taninmayan_satir_soylenir(self):
-        self.assertEqual(oku("FIZZ", "Taban Nitelikler", "Boyu: 3 → 4", "Taban Can: %5 → %6", "Zırh: 30 → 34", UZUN + " Örnek:", "Taban Can: 1 → 2"),
+        self.assertEqual(oku("FIZZ", "Taban Nitelikler", "Boyu: 3 → 4", "Taban Can: %5 → %6", "Zırh: 30 → 34"),
                          ([("Fizz", "zirh", 0, 30, 34)], ["Fizz: Boyu: 3 → 4", "Fizz: Taban Can: %5 → %6"]))
 
     def test_notun_yazim_yanlisi(self):
@@ -72,12 +79,12 @@ class KomutTesti(unittest.TestCase):
             (k / "hero").mkdir()
             (k / "hero" / "3.json").write_text(json.dumps({"hero": AHRI_HERO}))
             (k / "menzil.json").write_text(json.dumps({"3": {"v": 125}}))
-            (k / "veri.json").write_text(json.dumps({"yama": "7.3", "herolar": HEROLAR[2:]}))
+            (k / "veri.json").write_text(json.dumps({"yama": "7.3", "herolar": [{**HEROLAR[2], "yetenek": {}}], "esyalar": [], "runler": []}))
             (k / "cin.json").write_text('{"version": "7.3"}')
             oyun.yaz({**oyun.oku(), "yama": "7.3", "yetenek": {"Fizz": {"1": {"cd": [7, 6]}}}})
             can = yama_notu.kaynak_degerleri(k, HEROLAR[2:])["Fizz"]["hp"]
             sayfalar = {"": "wild-rift-patch-notes-7-3 news/game-updates/wild-rift-patch-notes-7-3b news/game-updates/wild-rift-patch-notes-7-2a",
-                        "wild-rift-patch-notes-7-3b/": f"<p>FIZZ</p><p>Taban Nitelikler</p><p>Taban Can: {can[0]} → 777</p>"}
+                        "wild-rift-patch-notes-7-3b/": f"<body><p>FIZZ</p><p>Taban Nitelikler</p><li>Taban Can: {can[0]} → 777</li>"}
             with mock.patch("ad_ara.indir", lambda adres: sayfalar[adres.split("game-updates/")[1]]):
                 ciktilar = [(yama_notu.main(["--kaynak", str(k), "--paket", str(k / "veri.json")]), oyun.DOSYA.read_text(encoding="utf-8")) for _ in "ab"]
             self.assertEqual(ciktilar[0], ciktilar[1])

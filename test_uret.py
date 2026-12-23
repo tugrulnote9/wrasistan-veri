@@ -295,7 +295,8 @@ class UretTesti(unittest.TestCase):
         elle = {"Ahri": dict(AHRI_ETIKET, hareket="1:4", yapi=yapi)}
         p, b = self.uret(elle)
         self.assertEqual(p["herolar"][0]["koridorlar"], ["mid"])  # istatistikte top yok: eklenmez
-        self.assertIn("etiket Ahri: ek koridor top: seçilme payı %0 (en az %1)", " | ".join(i for s, i in b if s == "✗"))
+        self.assertIn("etiket Ahri: ek koridor top: seçilme payı %0 (en az %1)", " | ".join(i for s, i in b if s == "⚠"))
+        self.assertEqual(set(p["herolar"][0]["yapi"]), {"mid"})
         ist = json.loads((self.klasor / "istatistik.json").read_text())
         ist["data"]["all"]["top"] = [{"id": "Ahri", "win_rate_percent": "50", "appear_rate_percent": "1.4", "forbid_rate_percent": "1"}]
         (self.klasor / "istatistik.json").write_text(json.dumps(ist))
@@ -308,7 +309,7 @@ class UretTesti(unittest.TestCase):
         _, b = self.uret({"Ahri": dict(AHRI_ETIKET, hareket="1:4", kalkan="2:2"), "Yok": AHRI_ETIKET})
         hatalar = " | ".join(i for s, i in b if s == "✗")
         self.assertIn("etiket Ahri: kalkan:2: resmî metinde sinyal yok", hatalar)
-        self.assertIn("etiket.json: pakette olmayan hero Yok", hatalar)
+        self.assertIn(("⚠", "etiket.json: pakette olmayan hero Yok"), b)
         _, b = self.uret({"Ahri": dict(AHRI_ETIKET, hareket="1:4", yapi={"mid": "nisanci buyu +tear +yok @tear"})})
         self.assertIn("✗ etiket Ahri: yapi.sinif: sınıf role uymuyor (mage)", " | ".join(f"{s} {i}" for s, i in b))
         self.assertIn("⚠ etiket Ahri: yapi mid: imza eşyası pakette yok, yok sayıldı (yok)", " | ".join(f"{s} {i}" for s, i in b))
@@ -345,9 +346,14 @@ class UretTesti(unittest.TestCase):
         self.assertEqual((e["mortal_reminder"]["etki"], e["mortal_reminder"]["gecici"]), ({"yara": 3}, False))
         _, b = self.uret(etkiler={"esya": {"long_sword": {}, "terminus": {"yara": 2}}, "run": {"yok": {}}})
         hatalar = " | ".join(i for s, i in b if s == "✗")
-        self.assertIn("etki.json esya: pakette olmayan ya da kapsam dışı long_sword", hatalar)
+        self.assertIn(("⚠", "etki.json esya: pakette olmayan ya da kapsam dışı long_sword"), b)
         self.assertIn("etki terminus: yara: metinde sinyali yok", hatalar)
-        self.assertIn("etki.json run: pakette olmayan ya da kapsam dışı yok", hatalar)
+        self.assertIn(("⚠", "etki.json run: pakette olmayan ya da kapsam dışı yok"), b)
+        # Mühürden sonra kaynak değişti: sinyali kalmayan etki düşer, paket durmaz.
+        p, b = self.uret(etkiler={"esya": {"mortal_reminder": {"yara": 3, "kontrol": 2, "iz": "eski"}}, "run": {}})
+        e = {x["id"]: x for x in p["esyalar"]}
+        self.assertEqual((e["mortal_reminder"]["etki"], e["mortal_reminder"]["gecici"]), ({"yara": 3}, True))
+        self.assertIn("⚠ etki mortal_reminder: kontrol: metinde sinyali yok", " | ".join(f"{s} {i}" for s, i in b))
 
     def test_resmi_dosya_yoksa_paket_durur(self):
         (self.klasor / "resmi-esya.json").unlink()

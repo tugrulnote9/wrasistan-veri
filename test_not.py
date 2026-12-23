@@ -34,7 +34,7 @@ def sayfa(*bloklar):
 
 
 def oku(*bloklar):
-    return [(s.tur, s.id, s.alt, s.taban, s.metin) for s in not_sayfa.oku(sayfa(*bloklar), PAKET)]
+    return [(s.tur, s.id, s.alt, s.taban, s.metin) for s in not_sayfa.oku(sayfa(*bloklar), PAKET).satirlar]
 
 
 class SayfaTesti(unittest.TestCase):
@@ -58,6 +58,50 @@ class SayfaTesti(unittest.TestCase):
         self.assertEqual(oku(("h2", "EŞYALAR"), ("h4", "KRAL'IN KILICI"), ("h4", "YENİ EŞYA"), "- Bedel: 1 → 2"), [])
         self.assertEqual(oku("EŞYALAR", "KRAL'IN KILICI", "YENİ EŞYA", "Taban Nitelikler", "- Bedel: 1 → 2"), [])
         self.assertEqual(oku(("h2", "ŞAMPİYONLAR"), "ZED", ("h2", "SİSTEMLER"), "Kuleler", "- Hasar: 1 → 2"), [])
+
+    def test_buyuk_yamanin_bolumleri(self):
+        """Büyük notların (6.0, 6.2, 7.2, 7.3) bölüm biçimleri: kayıt okunur, komşu bölüm karışmaz."""
+        zed, kilic = ["ZED", "Taban Nitelikler", "- Taban Can: 1 → 2"], [("h4", "KRAL'IN KILICI"), "Taban Nitelikler", "- Bedel: 1 → 2"]
+        for ad, bas in (("ara başlık", [("h2", "ŞAMPİYON DÜZENLEMELERİ"), ("h3", "İLAVE ZIRH DELME DÜZENLEMELERİ")]),
+                        ("moddan sonra", [("h2", "Macera Modu"), ("h3", "AAA ARAM"), ("h2", "SİSTEM"), ("h2", "Ek Bilgiler"), ("h3", "Şampiyon Dayanıklılık Düzenlemeler")]),
+                        ("sayfa adı", [("h1", "7.4 YAMA NOTLARI - ANA MOD VE MACERA MODLARI"), ("h2", "ŞAMPİYON DEĞİŞİKLİKLERİ")]),
+                        ("mod duyurusu", [("h2", "YENİ"), ("h3", "OYUN MODLARI"), ("h4", "RURF"), "ŞAMPİYON DEĞİŞİKLİKLERİ"]),
+                        ("çevrilmemiş", [("h1", "7.4 YAMA NOTLARI"), "CHAMPION CHANGES"]),
+                        ("yenilenen kahraman", [("h2", "YENİ")])):
+            self.assertEqual([x[:2] for x in oku(*bas, *zed)], [("hero", "Zed")], ad)
+        for bas in ("ÇİZME DÜZENLEMELERİ", "BÜYÜCÜ EŞYASI GÜNCELLEMELERİ", "Diğer Eşya Düzenlemeleri"):
+            self.assertEqual([x[:2] for x in oku(("h1", "EŞYALAR"), ("h3", bas), *kilic)], [("esya", "kilic")], bas)
+        self.assertEqual(oku(("h2", "RÜNLER"), ("h3", "BÜYÜCÜLÜK"), ("h4", "Anahtar Rün: AERY"), "- Hasar: 1 → 2")[0][:2], ("run", "aery"))
+        for ad, bas in (("mod", [("h1", "KAPIŞMA KARNAVALI 4. SEZON"), ("h1", "Oynanış Düzenlemeleri"), ("h3", "Eşya Düzenlemeleri")]),
+                        ("mod, açıklamasından", [("h2", "Sürpriz"), "Aşağıdaki değişikliklerin hepsi yalnızca AAA ARAM için geçerli olacak şekilde hazırlandı.", ("h4", "Eşya Değişiklikleri")]),
+                        ("harita", [("h2", "SAVAŞ ALANI DÜZENLEMELERİ"), ("h4", "Kuleler")])):
+            self.assertEqual(oku(*bas, *kilic), [], ad)
+
+    def test_bir_satirda_iki_degisiklik(self):
+        self.assertEqual([x[4] for x in oku("EŞYALAR", "KRAL'IN KILICI", "Taban Nitelikler", "- Bedel: 1 → 2; Can: 3 → 4", "- Can: 5 → 6 (50 → 60)", "- Vurunca; hasar: 1 → 2")],
+                         ["Bedel: 1 → 2", "Can: 3 → 4", "Can: 5 → 6", "Vurunca; hasar: 1 → 2"])
+
+    def test_kacan_satir_haber_verilir(self):
+        def kacan(*b):
+            return [(s.tur, s.id, s.alt, s.metin) for s in not_sayfa.oku(sayfa(*b), PAKET).kacan]
+        self.assertEqual(kacan(("h2", "EŞYALAR"), ("h4", "RUH AKTARIMI"), "Taban Nitelikler", "- Bedel: 1 → 2", "Gölge", "- Hasar: 3 → 4"),
+                         [("esya", "RUH AKTARIMI", "", "Bedel: 1 → 2"), ("esya", "RUH AKTARIMI", "Gölge", "Hasar: 3 → 4")])
+        self.assertEqual(kacan(("h2", "AAA ARAM"), "ZED", "- Hasar: 1 → 2"), [])  # oyun modu ve harita kaçmış sayılmaz
+        self.assertEqual(kacan(("h2", "SAVAŞ ALANI"), ("h4", "Kuleler"), "- Can: 1 → 2"), [])
+        self.assertEqual(kacan(("h3", "AAA ARAM"), ("h1", "Bilinmeyen Bölüm"), "- Hasar: 1 → 2")[0][1], "Bilinmeyen Bölüm")
+
+    def test_kalkan_donen_ve_yeni_kayit(self):
+        def oku2(*b):
+            return not_sayfa.oku(sayfa(*b), PAKET)
+        for b in ([("h2", "KALDIRILAN EŞYALAR"), "Kral'ın Kılıcı kimseye yaramıyordu, bu yüzden kaldırdık.", "- KRAL'IN KILICI"],
+                  [("h3", "Kaldırılan Eşyalar"), ("h4", "KRAL'IN KILICI")], [("h2", "EŞYALAR"), "KRAL'IN KILICI [Kaldırıldı]"]):
+            self.assertEqual(oku2(*b).kalkan, {("esya", "kilic"): True})
+        self.assertEqual(oku2(("h3", "AAA ARAM"), ("h4", "Kaldırılan Eşyalar"), "- KRAL'IN KILICI").kalkan, {})
+        o = oku2(("h3", "YENİ ŞAMPİYON"), ("h4", "KAYIP HALKA, GNAR"), ("h4", "ÜNVANI, ZED"), ("h3", "YENİ EŞYALAR"), "KRAL'IN KILICI", "RUH AKTARIMI", "Taban Nitelikler")
+        self.assertEqual((o.kalkan, o.yeni), ({("esya", "kilic"): False}, ["GNAR", "RUH AKTARIMI"]))
+        kalkti, dondu = (oku2(("h3", b), "KRAL'IN KILICI") for b in ("Kaldırılan Eşyalar", "Yeni Eşyalar"))
+        self.assertEqual(not_esle.topla([("7.4", kalkti)], PAKET)["kalkan"], {"esya": ["kilic"]})
+        self.assertEqual(not_esle.topla([("7.4", kalkti), ("7.4a", dondu)], PAKET)["kalkan"], {})
 
     def test_yetenek_adi(self):
         for ad, yuva in (("KESKİN SHURİKEN", "1"), ("GÖLGE DEĞİŞİMİ (GÖMÜLÜ)", "2"), ("Yetenek (3)", "3"), ("PASİF", "I"), ("Keskin", None), ("(1) Keskin Shuriken", "1")):
@@ -121,6 +165,40 @@ class EslemeTesti(unittest.TestCase):
 
 
 class ZincirTesti(unittest.TestCase):
+    def test_tarif(self):
+        parca = [{"id": i, "ad": ad, "fiyat": 1, "ozellik": {}, "tarif": []} for i, ad in (("yay", "Nişancı Yayı"), ("hancer", "Hançer"))]
+        paket = {**PAKET, "esyalar": [{**ESYA, "tarif": ["yay", "yay"]}, *parca]}
+        def tarif(metin):
+            return isle(("esya", "kilic", "", metin), paket=paket)
+        self.assertEqual(tarif("Tarif: Nişancı Yayı (1400) + Nişancı Yayı + 500 → Nişancı Yayı (900 Altın) + Hançer (400) + 600 Altın"),
+                         ({"kilic.tarif": [["yay", "yay"], ["hancer", "yay"]]}, [GUNCEL]))
+        self.assertEqual(tarif("Tarif: Kalkmış Parça (1) + 5 → Nişancı Yayı + Nişancı Yayı"), ({}, [GUNCEL]))
+        self.assertEqual(tarif("Tarif: Kalkmış Parça (1) + 5 → Hançer + Hançer"), ({}, [UYUSMAZ]))
+        self.assertEqual(tarif("Tarif: Hançer → Bilinmeyen Parça"), ({}, [DISARIDA]))
+
+    def test_baska_adli_esya_degerinden_taninir(self):
+        def kacan(ad, *metinler):
+            return [Satir("esya", ad, "", True, m) for m in metinler]
+        baska = {**ESYA, "id": "baska", "ad": "Başka", "fiyat": 2900}
+        uc = ("Bedel: 3100 → 3000", "Saldırı Gücü: 40 → 45", "Can: 100 → 0")
+        self.assertEqual(not_esle.tani(kacan("Kurtuluş", *uc), [ESYA, baska]), {"Kurtuluş": "kilic"})
+        self.assertEqual(not_esle.tani(kacan("Kurtuluş", *uc[1:]), [ESYA, baska]), {})  # iki satır yetmez
+        self.assertEqual(not_esle.tani(kacan("Kurtuluş", *uc), [ESYA, {**ESYA, "id": "esi"}]), {})  # iki eşyaya uyuyor
+        self.assertEqual(not_esle.tani(kacan("Kralın Kılıç", uc[0]), [ESYA, baska]), {"Kralın Kılıç": "kilic"})  # adı benziyor
+
+    def test_oyunda_okunan_notun_yazisindan_ustun(self):
+        s = [Satir("esya", "kilic", "", True, "Bedel: 3000 → 2900")]
+        for yama, yazilir in (("7.4", False), ("7.4a", True)):
+            d, durum = not_esle.isle([(yama, s)], PAKET, METIN, ("7.4", {("esya", "kilic")}))
+            self.assertEqual((bool(d), durum[0][2]), (yazilir, GUNCEL if yazilir else UYUSMAZ))
+
+    def test_kalkan_paketten_duser(self):
+        e = [{"id": "a", "tarif": [], "donusur": "b"}, {"id": "b", "tarif": ["c"]}, {"id": "c", "tarif": []}, {"id": "d", "tarif": ["c"]}]
+        b = not_esle.kaldir(e, [], {"kalkan": {"esya": ["b", "c", "yok"]}})
+        self.assertEqual([x["id"] for x in e], ["a", "c", "d"])  # c, d'nin tarifinde duruyor
+        self.assertIsNone(e[0]["donusur"])
+        self.assertEqual([s for s, _ in b], ["⚠", "·"])
+
     def zincir(self, fiyat, *degisim, ad="Bedel"):
         p = {**PAKET, "esyalar": [{**ESYA, "fiyat": fiyat}]}
         d, durum = not_esle.isle([(f"7.3{'abcdef'[n]}", [Satir("esya", "kilic", "", True, f"{ad}: {x}")]) for n, x in enumerate(degisim)], p, METIN)
@@ -146,7 +224,7 @@ class GercekNotTesti(unittest.TestCase):
     def setUpClass(cls):
         cls.paket = {k: ORNEK[k] for k in ("herolar", "esyalar", "runler")}
         with mock.patch.object(not_sayfa, "bloklar", lambda ad: ORNEK["bloklar"][ad]):
-            cls.notlar = [(ad, [s for s in not_sayfa.oku(ad, cls.paket) if not (s.tur == "hero" and s.taban)]) for ad in ORNEK["bloklar"]]
+            cls.notlar = [(ad, [s for s in not_sayfa.oku(ad, cls.paket).satirlar if not (s.tur == "hero" and s.taban)]) for ad in ORNEK["bloklar"]]
 
     def yukle(self, duzeltme, yon):
         """Örneğin kopyası, düzeltmelerin [ilk, son] ucuyla."""

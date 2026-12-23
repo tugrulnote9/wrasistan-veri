@@ -23,10 +23,13 @@ class HaberTesti(unittest.TestCase):
 
     def test_yeni_yamanin_islenmeyen_satirlari(self):
         satir = [{"yama": y, "id": "Kayle", "alt": "İLAHİ YÜKSELİŞ", "metin": m} for y, m in (("7.4", "Menzil: 1 → 2"), ("7.3", "Eski: 1 → 2"))]
-        with mock.patch("not_esle.oku", return_value={"satir": satir}):
+        kacan = [{"yama": "7.4", "ad": "RUH AKTARIMI", "alt": "Gölge", "metin": f"Hasar: 1 → {n}"} for n in range(gunluk.EN_COK + 2)]
+        with mock.patch("not_esle.oku", return_value={"satir": satir, "kacan": kacan, "yeni": ["Prova"], "kalkan": {"esya": ["kilic"]}}):
             h = gunluk.haber(paket(), paket("7.4"))
-            self.assertIn("- Kayle · İLAHİ YÜKSELİŞ · Menzil: 1 → 2", h)
+            for parca in ("- Kayle · İLAHİ YÜKSELİŞ · Menzil: 1 → 2", "- RUH AKTARIMI · Gölge · Hasar: 1 → 2", "… ve 2 satır daha", "- Prova", "- kilic"):
+                self.assertIn(parca, h)
             self.assertNotIn("Eski", h)
+            self.assertNotIn("Prova", gunluk.haber(paket(), paket(gecici=["Zed"])))  # yalnız yeni yamada
 
     def test_yeni_yama_ve_gecici(self):
         self.assertEqual(gunluk.haber(paket(), paket("7.4")).splitlines()[0], "Yama 7.4: yayımlandı")

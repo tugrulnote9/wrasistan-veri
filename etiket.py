@@ -235,14 +235,14 @@ def _onda(agirlik):
 
 def ek_koridor(h, yapi, istatistik):
     """Kaynağın koridor listesinde olmayan ama elle yapısı yazılan koridor: istatistikte seçilme payı yeterse heroya
-    eklenir (rehberde oynanan çift, P2-0 (8)); yetmezse ✗."""
+    eklenir (rehberde oynanan çift, P2-0 (8)); yetmezse o gün düşer, ⚠."""
     bulgu = []
     for k in [k for k in yapi if k not in h["koridorlar"]]:
         pay = (istatistik.get(k, {}).get(h["id"]) or [0, 0])[1]
         if pay >= EK_KORIDOR_PAYI:
             h["koridorlar"].append(k)
         else:
-            bulgu.append(("✗", f"etiket {h['id']}: ek koridor {k}: seçilme payı %{pay:g} (en az %{EK_KORIDOR_PAYI:g})"))
+            bulgu.append(("⚠", f"etiket {h['id']}: ek koridor {k}: seçilme payı %{pay:g} (en az %{EK_KORIDOR_PAYI:g})"))
     return bulgu
 
 
@@ -252,11 +252,11 @@ def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None, istatistik=No
     bulgu, onerilen, degisen = [], [], []
     idler = {h["id"] for h in herolar}
     for ad in sorted(set(elle) - idler):
-        bulgu.append(("✗", f"etiket.json: pakette olmayan hero {ad}"))
+        bulgu.append(("⚠", f"etiket.json: pakette olmayan hero {ad}"))
     for h in herolar:
         dosya = hero_oku(klasor, h["no"])
         sinyal, olcu = sinyaller(dosya), yapi_olcusu(dosya)
-        ham = elle.get(h["id"])
+        ham, eksik = elle.get(h["id"]), []
         if ham is None:
             ham = {**oneri(h["roller"], sinyal), "yapi": yapi_oneri(h["koridorlar"], h["roller"], olcu)}
             onerilen.append(h["id"])
@@ -264,12 +264,20 @@ def paket_etiketleri(herolar, klasor, elle=None, esya_idleri=None, istatistik=No
             degisen.append(h["id"])
         if h["id"] in elle and isinstance(ham.get("yapi"), dict):
             bulgu += ek_koridor(h, ham["yapi"], istatistik or {})
+            if eksik := [k for k in h["koridorlar"] if k not in ham["yapi"]]:  # kaynak yeni koridor açtı
+                bulgu.append(("⚠", f"etiket {h['id']}: {', '.join(eksik)} yapısı yazılmamış, rolden önerildi"))
+            ham = {**ham, "yapi": yapi_oneri(eksik, h["roller"], olcu) | {k: v for k, v in ham["yapi"].items() if k in h["koridorlar"]}}
         h["etiket"], hatalar = coz(ham, sinyal)
         h["yapi"], yapi_hatalari, uyarilar = yapi_coz(ham, h["koridorlar"], h["roller"], olcu, esya_idleri,
                                                      anahtarlar)
-        h["gecici"] = "iz" not in ham or ham["iz"] != iz(sinyal)
+        # Mühürden sonra kaynağın değiştirdiği (sinyal, rol, koridor) günlük işi durdurmaz: geçici kalır, oturumda `denetle` ✗ verir.
+        degisti = "iz" in ham and ham["iz"] != iz(sinyal)
+        tam = set(h["yapi"]) == set(h["koridorlar"])
+        h["gecici"] = "iz" not in ham or degisti or bool(eksik) or bool(yapi_hatalari)
         h["kaynak"] = "mana" if olcu["mana"] else "yok"  # motorda kesin kısıt: manasıza mana eşyası yok
-        bulgu += [("✗", f"etiket {h['id']}: {x}") for x in hatalar + yapi_hatalari] if h["id"] in elle else []
+        if h["id"] in elle:
+            bulgu += [("⚠" if degisti else "✗", f"etiket {h['id']}: {x}") for x in hatalar]
+            bulgu += [("⚠" if tam and "iz" in ham else "✗", f"etiket {h['id']}: {x}") for x in yapi_hatalari]
         bulgu += [("⚠", f"etiket {h['id']}: {x}") for x in uyarilar]
     for liste, neden in ((onerilen, "etiketsiz, sinyalden öneri"), (degisen, "yetenek sinyali değişti ya da mühürsüz")):
         if liste:

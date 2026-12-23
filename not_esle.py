@@ -6,6 +6,7 @@ uyuyorsa yazılmaz (BELIRSIZ)."""
 import copy
 import json
 import re
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import NamedTuple
 
@@ -70,6 +71,8 @@ def ayni(a, b):
     if a is None or b is None:
         return False
     a, b = (list(x) if isinstance(x, (list, tuple)) else [x] for x in (a, b))
+    if any(isinstance(x, str) for x in a + b):  # tarif: parçaların sırası önemsiz
+        return sorted(a) == sorted(b)
     if None in a or None in b or len(a) > 1 and len(b) > 1 and len(a) != len(b):
         return False
     n = max(len(a), len(b))
@@ -77,6 +80,8 @@ def ayni(a, b):
 
 
 def _yaz(dizi):
+    if any(isinstance(x, str) for x in dizi):
+        return sorted(dizi)
     d = [int(x) if x == int(x) else round(x, 4) for x in dizi]
     return d[0] if len(set(d)) == 1 else d
 
@@ -158,6 +163,50 @@ def _sozcukler(yazi):
     return {s[:5] for s in re.findall(r"[a-zçğıöşü]{3,}", not_sayfa.kucult(yazi))}
 
 
+def esya_alani(ad, yuzde):
+    """Taban nitelik satırının adı → eşyanın alanı ("fiyat", "ozellik.hp"); yoksa None."""
+    soz = not_sayfa.kucult(ad).removeprefix("taban ").strip()
+    if soz in ("bedel", "toplam bedel", "fiyat"):
+        return "fiyat"
+    return f"ozellik.{OZELLIK[soz]}" if soz in OZELLIK else f"ozellik.{IKILI[soz][not yuzde]}" if soz in IKILI else None
+
+
+def _taban_satiri(s):
+    """Eşyanın bedel ya da özellik satırı → (alan, eski, yeni); değilse None."""
+    if s.tur != "esya" or s.alt and not s.taban:
+        return None
+    eski, yeni = not_sayfa.OK.split(s.metin)
+    ad, _, eski = eski.rpartition(": ")
+    te, ty = terimler(eski), terimler(yeni)
+    if not te or not ty or len(te) != 1 or len(ty) != 1 or not (alan := esya_alani(ad, te[0].yuzde)):
+        return None
+    return alan, te[0].dizi, ty[0].dizi
+
+
+def tarif(yan, adlar):
+    """"Nişancı Yayı (900 Altın) + Hançer (400) + 600" → parça id'leri; tanınmayan parça varsa None. Yalnız sayı, birleştirme bedelidir."""
+    parcalar = [not_sayfa.sade(re.sub(r"\([^)]*\)", "", p)) for p in yan.split("+")]
+    idler = [adlar.get(p) for p in parcalar if not re.fullmatch(r"\d*(altin)?", p)]
+    return tuple(sorted(idler)) if idler and None not in idler else None
+
+
+def tani(kacan, esyalar):
+    """Notun başka adla andığı eşya ("Kurtuluş" = Kefaret) değerlerinden bulunur: bütün satırlarının eski ya da yeni değeri tek
+    bir eşyada duruyorsa odur. En az üç satır ister; adı da benziyorsa biri yeter. {nottaki ad: id}"""
+    gruplar, sonuc = {}, {}
+    for s in kacan:
+        if len(not_sayfa.OK.split(s.metin)) == 2 and (yer := _taban_satiri(s)):
+            gruplar.setdefault(s.id, []).append(yer)
+    for ad, yerler in gruplar.items():
+        uyan = [x for x in esyalar if all(any(ayni(x["fiyat"] if yer == "fiyat" else x["ozellik"].get(yer[8:], 0), y) for y in degerler)
+                                          for yer, *degerler in yerler)]
+        benzer = [x for x in uyan if SequenceMatcher(None, not_sayfa.sade(ad), not_sayfa.sade(x["ad"])).ratio() > .8]
+        secilen = benzer or (uyan if len(yerler) >= 3 else [])
+        if len(secilen) == 1:
+            sonuc[ad] = secilen[0]["id"]
+    return sonuc
+
+
 def metin_yerleri(tr, sayilar, alt):
     """Açıklamanın sayıları: [(n, değer, yüzde mi, çevresindeki sözcükler)]; pasifin adı varsa yalnız onun bölümü."""
     satirlar, bolum = [], None
@@ -196,9 +245,11 @@ def _metin_yeri(yerler, deger, yuzde, sozler, bekleme):
 class Defter:
     """Verinin bugünkü hâli ve nottan gelen düzeltmeler. `ilk`: düzeltmeden önceki değer."""
 
-    def __init__(self, paket, metinler):
+    def __init__(self, paket, metinler, okunan=frozenset()):
+        self.okunan = okunan  # {(tür, id)}: bu nottan sonra oyunda okunan kayıt, notun yazısından üstündür
         self.kayit = {("hero", h["id"]): copy.deepcopy(h) for h in paket["herolar"]}
         self.kayit |= {(t, x["id"]): copy.deepcopy(x) for t, a in (("esya", "esyalar"), ("run", "runler")) for x in paket[a]}
+        self.adlar = {not_sayfa.sade(x["ad"]): x["id"] for x in paket["esyalar"]}
         self.metin = copy.deepcopy(metinler)  # tür → id → (şablon, sayılar)
         self.ilk = {}
         self.beklenen = {}
@@ -217,7 +268,7 @@ class Defter:
         if anahtar[0] == "hero":
             yuva, yol = yer.split(".", 1)
             return _al(x["sayi"].get(yuva, {}), yol)
-        return x["fiyat"] if yer == "fiyat" else x["ozellik"].get(yer[8:], 0)
+        return x[yer] if yer in ("fiyat", "tarif") else x["ozellik"].get(yer[8:], 0)
 
     def yaz(self, anahtar, yer, deger):
         self.ilk.setdefault((anahtar, yer), self.deger(anahtar, yer))
@@ -228,8 +279,8 @@ class Defter:
         elif anahtar[0] == "hero":
             yuva, yol = yer.split(".", 1)
             _koy(x["sayi"][yuva], yol, deger)
-        elif yer == "fiyat":
-            x["fiyat"] = deger
+        elif yer in ("fiyat", "tarif"):
+            x[yer] = deger
         elif deger:
             x["ozellik"][yer[8:]] = deger
         else:  # "Can: 100 → 0": özellik kalktı
@@ -259,12 +310,11 @@ class Defter:
             if not (te and ty and yuva):
                 return []
             return [[(f"{yuva}.{yol}", e, y) for yol, e, y in a] for a in yetenek_yerleri(x["sayi"].get(yuva, {}), ad, te, ty)]
-        if s.tur == "esya" and (s.taban or not s.alt) and te and ty and len(te) == len(ty) == 1:
-            soz = not_sayfa.kucult(ad).removeprefix("taban ").strip()
-            alan = "fiyat" if soz in ("bedel", "toplam bedel", "fiyat") else (
-                f"ozellik.{OZELLIK[soz]}" if soz in OZELLIK else f"ozellik.{IKILI[soz][not te[0].yuzde]}" if soz in IKILI else None)
-            if alan:
-                return [[(alan, te[0].dizi, ty[0].dizi)]]
+        if s.tur == "esya" and not_sayfa.kucult(ad or s.alt).startswith("tarif"):
+            e, y = tarif(eski, self.adlar), tarif(yeni, self.adlar)
+            return [[("tarif", e or ("?",), y)]] if y else []  # eski tarifteki parça oyundan kalkmış olabilir
+        if yer := _taban_satiri(s):
+            return [[yer]]
         if s.taban or anahtar[1] not in self.metin.get(s.tur, {}):
             return []
         return self._metin_adaylari(anahtar, s, ad, eski, yeni)
@@ -306,7 +356,7 @@ class Defter:
             uyan = tutan(yan)
             if len(uyan) > 1:
                 return BELIRSIZ
-            if uyan and not all(self._surer(anahtar, yer, y) for yer, _, y in uyan[0]):
+            if uyan and (yan == 0 and anahtar in self.okunan or not all(self._surer(anahtar, yer, y) for yer, _, y in uyan[0])):
                 return UYUSMAZ
             if uyan:
                 for yer, e, y in uyan[0]:
@@ -322,16 +372,17 @@ class Defter:
         return UYUSMAZ
 
 
-def isle(notlar, paket, metinler):
-    """notlar: [(ad, [Satir])] yama sırasıyla → (düzeltmeler {(tür, id): {yer: [ilk, son]}}, durumlar [(ad, Satir, durum)]).
+def isle(notlar, paket, metinler, oyunda=None):
+    """notlar: [(ad, [Satir])] yama sırasıyla; oyunda: (yama, {(tür, id)}) oyun.json'un okunduğu yama ve kayıtları → (düzeltmeler {(tür, id): {yer: [ilk, son]}}, durumlar [(ad, Satir, durum)]).
 
     Sondan başa yürünür: her not kendinden sonrakilerin eski değerini görür, böylece yer değerinden bulunur. Geride kalan
     değer yazılınca baştan yürünür; iki yama geride kalan değer de böyle yetişir."""
     d = Defter(paket, metinler)
+    yama, okunan = oyunda or ("", set())
     for _ in range(len(notlar) + 1):
         d.eskitilen, d.beklenen, durumlar = {}, {}, []
         for ad, satirlar in reversed(notlar):
-            d.bu_not = {}
+            d.bu_not, d.okunan = {}, okunan if yama and ad_ara.yama_sirasi(ad) <= ad_ara.yama_sirasi(yama) else set()
             durumlar += [(ad, s, d.isle(s)) for s in reversed(satirlar)]
             d.eskitilen |= d.bu_not
         if all(x != YAZILDI for _, _, x in durumlar):
@@ -345,14 +396,16 @@ def isle(notlar, paket, metinler):
 
 # ── not.json ─────────────────────────────────────────────────────────────
 # {"yama": "7.3i", "deger": {tür: {id: {yer: [ilk, son]}}}, "satir": [{yama, tur, id, alt, metin, durum}]}
-# `satir`: sayıya işlenmeyen satırlar; uygulama onları notun kendi yazısıyla gösterir.
+# "kacan": [{yama, tur, ad, alt, metin}], "kalkan": {tür: [id]}, "yeni": [ad]
+# `satir`: sayıya işlenmeyen satırlar; uygulama onları notun kendi yazısıyla gösterir. `kacan`: kaydı bizde bulunamayan satırlar ·
+# `kalkan`: oyundan kalkan eşya ve rünler, paketten düşer · `yeni`: notta olup veride olmayan kayıtlar; ikisi de günlük işin haberine girer.
 
-BOS = {"yama": "", "deger": {}, "satir": []}
+BOS = {"yama": "", "deger": {}, "satir": [], "kacan": [], "kalkan": {}, "yeni": []}
 
 
 def oku(dosya=None):
     dosya = dosya or DOSYA
-    return json.loads(dosya.read_text(encoding="utf-8")) if dosya.exists() else BOS
+    return BOS | json.loads(dosya.read_text(encoding="utf-8")) if dosya.exists() else BOS
 
 
 def yaz(veri, dosya=None):
@@ -360,8 +413,10 @@ def yaz(veri, dosya=None):
         return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
     deger = ",\n".join(f'  "{t}": {{\n' + ",\n".join(f"   {satir(i)}: {satir(y)}" for i, y in sorted(k.items())) + "\n  }"
                        for t, k in sorted(veri["deger"].items()))
-    (dosya or DOSYA).write_text(f'{{\n "yama": {satir(veri["yama"])},\n "deger": {{\n{deger}\n }},\n "satir": [\n'
-                                + ",\n".join("  " + satir(x) for x in veri["satir"]) + "\n ]\n}\n", encoding="utf-8")
+    def liste(ad):
+        return f' "{ad}": [\n' + ",\n".join("  " + satir(x) for x in veri[ad]) + "\n ]"
+    (dosya or DOSYA).write_text(f'{{\n "yama": {satir(veri["yama"])},\n "deger": {{\n{deger}\n }},\n "kalkan": {satir(veri["kalkan"])},\n '
+                                f'"yeni": {satir(veri["yeni"])},\n{liste("satir")},\n{liste("kacan")}\n}}\n', encoding="utf-8")
 
 
 def yamada(notlar, sonra, paket):
@@ -376,13 +431,43 @@ def yamada(notlar, sonra, paket):
             if sonra and ad_ara.yama_sirasi(sonra) < ad_ara.yama_sirasi(x["yama"]) <= ad_ara.yama_sirasi(paket["yama"])]
 
 
-def kayda(notlar, yama):
+def topla(okumalar, paket):
+    """[(yama, Okuma)] → not.json'un `kacan`, `kalkan`, `yeni` alanları. Kalkıp sonraki yamada dönen eşya kalkmış sayılmaz."""
+    kalkan, yeni = {}, {}
+    for _, o in okumalar:
+        kalkan |= o.kalkan
+        yeni |= dict.fromkeys(not_sayfa.baslik(x) for x in o.yeni)
+    sonuc = {}
+    for tur, i in sorted(k for k, dustu in kalkan.items() if dustu):
+        sonuc.setdefault(tur, []).append(i)
+    return {"kacan": [{"yama": ad, "tur": s.tur, "ad": s.id, "alt": s.alt, "metin": s.metin} for ad, o in okumalar for s in o.kacan],
+            "kalkan": sonuc, "yeni": list(yeni)}
+
+
+def kaldir(esyalar, runler, notlar):
+    """Oyundan kalkan kaydı listeden düşürür; kaynak birkaç gün daha satıyor yazabilir. Başka eşyanın tarifinde duran kalır."""
+    bulgu = []
+    for tur, liste in (("esya", esyalar), ("run", runler)):
+        kalkan = {x["id"] for x in liste} & set(notlar["kalkan"].get(tur, ()))
+        while tutulan := {t for x in liste if x["id"] not in kalkan for t in x.get("tarif", ())} & kalkan:
+            kalkan -= tutulan
+            bulgu.append(("⚠", f"notta kalkmış, başka eşyanın tarifinde duruyor: {', '.join(sorted(tutulan))}"))
+        liste[:] = [x for x in liste if x["id"] not in kalkan]
+        for x in liste:
+            if x.get("donusur") in kalkan:
+                x["donusur"] = None
+        if kalkan:
+            bulgu.append(("·", f"yama notuyla kalkan {len(kalkan)}: {', '.join(sorted(kalkan))}"))
+    return bulgu
+
+
+def kayda(notlar, yama, ek=None):
     """`isle`nin sonucu → not.json biçimi."""
     duzeltme, durumlar = notlar
     deger = {}
     for (tur, i), yerler in duzeltme.items():
         deger.setdefault(tur, {})[i] = dict(sorted(yerler.items()))
-    return {"yama": yama, "deger": deger,
+    return {**BOS, **(ek or {}), "yama": yama, "deger": deger,
             "satir": [{"yama": ad, "tur": s.tur, "id": s.id, "alt": s.alt, "metin": s.metin, "durum": d}
                       for ad, s, d in durumlar if d not in (GUNCEL, YAZILDI)]}
 
@@ -402,16 +487,16 @@ def _bulgu(dusen, sayi):
 
 
 def esyaya(esyalar, notlar):
-    """Fiyat ve özellik."""
+    """Fiyat, tarif ve özellik."""
     dusen, n = [], 0
     for x in esyalar:
         for yer, (ilk, son) in notlar["deger"].get("esya", {}).get(x["id"], {}).items():
             if yer.startswith("metin."):
                 continue
-            kap, alan = (x, "fiyat") if yer == "fiyat" else (x["ozellik"], yer[8:])
+            kap, alan = (x, yer) if yer in ("fiyat", "tarif") else (x["ozellik"], yer[8:])
             yeni = _degis(kap.get(alan, 0), ilk, son, f"{x['id']} {yer}", dusen)
             n += yeni != kap.get(alan, 0)
-            if yeni or alan == "fiyat":
+            if yeni or kap is x:
                 kap[alan] = yeni
             else:
                 kap.pop(alan, None)

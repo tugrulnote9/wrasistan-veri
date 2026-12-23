@@ -46,14 +46,22 @@ def geciciler(paket):
 
 def haber(once, simdi):
     """Yayımlanan pakette oturumu bekleyen iş: yeni yama ya da yeni geçici kayıt; yoksa None."""
+    def bolum(baslik, satirlar):
+        fazla = [f"- … ve {len(satirlar) - EN_COK} satır daha"] if len(satirlar) > EN_COK else []
+        return ["", baslik, *satirlar[:EN_COK], *fazla] if satirlar else []
     yeni_yama = once is not None and once["yama"] != simdi["yama"]
     yeni = sorted(geciciler(simdi) - geciciler(once))
     if not yeni_yama and not yeni:
         return None
-    islenmeyen = [f"- {x['id']} · {x['alt']} · {x['metin']}" for x in not_esle.oku()["satir"] if x["yama"] == simdi["yama"]] if yeni_yama else []
+    notlar = not_esle.oku() if yeni_yama else not_esle.BOS
+    islenmeyen, kacan = ([f"- {x[ad]} · {x['alt']} · {x['metin']}" for x in notlar[alan] if x["yama"] == simdi["yama"]]
+                         for alan, ad in (("satir", "id"), ("kacan", "ad")))
     baslik = f"Yama {simdi['yama']}: " + ("yayımlandı" if yeni_yama else "yeni geçici kayıt")
     satirlar = [f"Etiketi geçici, oturumda kesinleşecek: {', '.join(yeni)}." if yeni else "Geçici kayıt yok.",
-                *(["", "Notun sayıya işlenmeyen satırları:", *islenmeyen[:EN_COK]] if islenmeyen else []),
+                *bolum("Notta yeni, veride henüz yok (kaynak ekleyince gelir):", [f"- {ad}" for ad in notlar["yeni"]]),
+                *bolum("Oyundan kalktı, öneriden düştü:", [f"- {i}" for k in notlar["kalkan"].values() for i in k]),
+                *bolum("Kaydı bulunamayan satırlar (not okuyucusuna bakılacak):", kacan),
+                *bolum("Notun sayıya işlenmeyen satırları:", islenmeyen),
                 "", "Paket yayımlandı, uygulama kendisi indirir. Sonraki oturum: WRAsistan docs/42 R-8."]
     return "\n".join([baslik, *satirlar]) + "\n"
 

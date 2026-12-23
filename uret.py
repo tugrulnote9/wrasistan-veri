@@ -465,7 +465,7 @@ def esya_run(klasor, tr_esya, tr_run, okunan=None, notlar=not_esle.BOS):
     def oku(ad):
         return json.loads((klasor / ad).read_text(encoding="utf-8"))
     bulgular = resmi.uygula(e, tablo, oku("resmi-esya.json")["equipList"])
-    bulgular += oyun.uygula(e, okunan) + not_esle.esyaya(e, notlar)
+    bulgular += oyun.uygula(e, okunan) + not_esle.esyaya(e, notlar) + not_esle.kaldir(e, r, notlar)
     hasar_turu(e)
     run_bulgu, run_esleme = resmi.run_uygula(r, oku("resmi-run.json")["runeList"], pc_adlari(klasor))
     return tablo, e, r, bulgular + run_bulgu, run_esleme

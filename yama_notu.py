@@ -69,32 +69,28 @@ def _sayi(yazi, kat):
     return sayi._yalin(round(float(yazi.replace(",", ".")) * kat, 4))
 
 
-def degisiklikler(satirlar, herolar):
-    """Notun satırları → ([(hero, alan, sıra, eski | None, yeni)], tanınmayan satırlar). Yalnız hero adının hemen altındaki
-    "Taban Nitelikler" bölümü okunur: arada uzun açıklama olabilir, başka başlık olamaz (eşya, minyon, öbür oyun modu)."""
-    kimlik = {hero_adi(h["ad"]): h["id"] for h in herolar}
-    sonuc, tanimsiz, son, hero = [], [], None, None
-    for s in satirlar:
-        if sade(s) == BASLIK:
-            hero = son
-            continue
-        if hero and ":" in s:
-            m = SATIR.fullmatch(YAZIM.get((hero, s), s))
-            ad = sade(m[1]) if m else None
-            alan = ALAN.get(KISA.get(ad, ad))
-            if alan:
-                ad, sira, kat = alan
-                if ad == "yuru" and float(m[3].replace(",", ".")) < 10:  # "3,45 → 3,5": aynı birim, yüzde biri
-                    kat = 100
-                sonuc.append((hero, ad, sira, _sayi(m[2], kat) if m[2] else None, _sayi(m[3], kat)))
-            elif not m and len(s) > 60 and "→" not in s:  # açıklama metni: bölüm bitti
-                hero = None
-            elif ad not in AYNI:
-                tanimsiz.append(f"{hero}: {s}")
-            continue
-        hero = None
-        if len(s) <= 40:  # uzun satır açıklamadır, başlığı düşürmez
-            son = kimlik.get(hero_adi(s))
+def taban_mi(s):
+    """Heronun taban değer satırı mı; bazı notlar "Taban Nitelikler" başlığını atlayıp adın altına yazar."""
+    return s.tur == "hero" and (s.taban or not s.alt and _alan(s.metin.split(":")[0]) is not None)
+
+
+def _alan(ad):
+    ad = sade(ad)
+    return ALAN.get(KISA.get(ad, ad))
+
+
+def degisiklikler(satirlar):
+    """Notun satırları (not_sayfa.Satir) → ([(hero, alan, sıra, eski | None, yeni)], tanınmayan satırlar)."""
+    sonuc, tanimsiz = [], []
+    for s in filter(taban_mi, satirlar):
+        m = SATIR.fullmatch(YAZIM.get((s.id, s.metin), s.metin))
+        if alan := m and _alan(m[1]):
+            ad, sira, kat = alan
+            if ad == "yuru" and float(m[3].replace(",", ".")) < 10:  # "3,45 → 3,5": aynı birim, yüzde biri
+                kat = 100
+            sonuc.append((s.id, ad, sira, _sayi(m[2], kat) if m[2] else None, _sayi(m[3], kat)))
+        elif not m or sade(m[1]) not in AYNI:
+            tanimsiz.append(f"{s.id}: {s.metin}")
     return sonuc, tanimsiz
 
 
@@ -149,17 +145,33 @@ def notlar(yama, simdi=None):
     return [(k, s) for k, s in sayfalar if yayinda(s, simdi)]
 
 
+def aciklamalar(klasor):
+    """tür → id → (açıklama şablonu, sayıları)"""
+    kaynak, elle = metin.kaynak_oku(klasor), metin.oku()
+    return {t: {i: (k["tr"], metin.SAYI.findall(metin.sec(k, kaynak[t][i]))) for i, k in elle[t].items() if kaynak[t].get(i)}
+            for t in metin.TURLER}
+
+
+def satirlari(okunan, paket):
+    """[(yama, Okuma)] → ([(yama, taban dışı satırlar)], [(yama, Okuma)]): notun başka adla andığı eşya değerinden tanınmış."""
+    okumalar = []
+    for k, o in okunan:
+        adlar = not_esle.tani(o.kacan, paket["esyalar"])
+        bulunan = [s._replace(id=adlar[s.id]) for s in o.kacan if s.id in adlar and len(not_sayfa.OK.split(s.metin)) == 2]
+        okumalar.append((k, o._replace(satirlar=o.satirlar + bulunan, kacan=[s for s in o.kacan if s.id not in adlar])))
+    return [(k, [s for s in o.satirlar if not taban_mi(s)]) for k, o in okumalar], okumalar  # taban değerin kendi tablosu var
+
+
 def sayilar(klasor, paket, okunan):
     """Yetenek, eşya ve rün satırları → not.json. Dayanak, notsuz üretilen pakettir: kaynak + oyunda okunan."""
     ham, _ = uret.uret(klasor, resim_bul=lambda adlar: {}, onceki=paket)
-    kaynak, elle = metin.kaynak_oku(klasor), metin.oku()
-    metinler = {t: {i: (k["tr"], metin.SAYI.findall(metin.sec(k, kaynak[t][i]))) for i, k in elle[t].items() if kaynak[t].get(i)}
-                for t in metin.TURLER}
-    # Heronun taban değerleri aşağıda, kendi tablosuyla.
-    satirlar = [(k, [s for s in not_sayfa.oku(sayfa, ham) if not (s.tur == "hero" and s.taban)]) for k, sayfa in okunan]
+    satirlar, okumalar = satirlari(okunan, ham)
     if len(satirlar) > 1 and not any(s for _, s in satirlar):  # biçimi değişen site bilinen düzeltmeleri silmesin
         raise ValueError(f"{len(satirlar)} notun hiçbirinde yetenek, eşya ya da rün satırı okunamadı")
-    return not_esle.kayda(not_esle.isle(satirlar, ham, metinler), okunan[-1][0])
+    oyunda = oyun.oku()
+    kayitlar = {(t, i) for t in ("esya", "run") for i in oyunda.get(t, ())}
+    return not_esle.kayda(not_esle.isle(satirlar, ham, aciklamalar(klasor), (oyunda["yama"], kayitlar)), okunan[-1][0],
+                          not_esle.topla(okumalar, ham))
 
 
 def main(argv=None):
@@ -177,8 +189,9 @@ def main(argv=None):
         okunan = notlar(json.loads((g.kaynak / "cin.json").read_text(encoding="utf-8"))["version"])
         if not okunan:
             raise ValueError(f"{paket['yama']} yamasının notu bulunamadı")
-        for ad, sayfa in okunan:
-            yeni, tanimsiz = degisiklikler(ad_ara.satirlar(sayfa), paket["herolar"])
+        okunan = [(ad, not_sayfa.oku(sayfa, paket)) for ad, sayfa in okunan]
+        for ad, o in okunan:
+            yeni, tanimsiz = degisiklikler(o.satirlar)
             zincir += yeni + [d for d in OYUNDAN.get(ad, []) if d[0] in kaynak]
             bakilacak += [f"{ad} {t} (satır tanınmadı)" for t in tanimsiz]
         if len(okunan) > 1 and len(zincir) == eldeki:  # bölüm baştan kurulur: biçimi değişen site bilinen düzeltmeleri silmesin
@@ -203,13 +216,20 @@ def main(argv=None):
     son = [x for x in islenen["satir"] if g.dene or x["yama"] == islenen["yama"]]
     for x in son:
         print(f"⚠ sayıya işlenmedi {x['yama']} ({x['durum']}) {x['id']} {x['alt']} · {x['metin']}")
+    for x in islenen["kacan"] if g.dene else ():
+        print(f"⚠ kaydı bulunamadı {x['yama']} {x['ad']} {x['alt']} · {x['metin']}")
+    if islenen["yeni"]:
+        print("⚠ notta olup veride olmayan:", ", ".join(islenen["yeni"]))
+    if islenen["kalkan"]:
+        print("· oyundan kalkan:", ", ".join(i for k in islenen["kalkan"].values() for i in k))
     hizsiz = sorted(set(kaynak) - {h for h, k in duzeltme.items() if "hiz_taban" in k})
     if hizsiz:
         print("⚠ taban saldırı hızı bilinmiyor:", ", ".join(hizsiz))
     print(f"SONUÇ: yama_notu ✓ {len(okunan)} not ({okunan[0][0]}–{okunan[-1][0]}) · {len(zincir) - eldeki} değer okundu · düzeltilen "
           f"{sum(k != 'hiz_taban' for v in duzeltme.values() for k in v)} taban değer, {len(kaynak) - len(hizsiz)} saldırı hızı · "
           f"bakılacak {len(bakilacak) + len(ayrik)} · yetenek, eşya, rün {sum(len(y) for k in islenen['deger'].values() for y in k.values())} "
-          f"değer, sayıya işlenmeyen {len(islenen['satir'])} satır (son notta {sum(x['yama'] == islenen['yama'] for x in son)})")
+          f"değer, sayıya işlenmeyen {len(islenen['satir'])} satır (son notta "
+          f"{sum(x['yama'] == islenen['yama'] for x in son)}) · kaydı bulunamayan {len(islenen['kacan'])}")
     return 0
 
 

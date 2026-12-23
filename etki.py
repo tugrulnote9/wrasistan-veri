@@ -193,8 +193,8 @@ def paket_etkileri(esyalar, runler, metinler, elle=None):
     for tur, liste in (("esya", esyalar), ("run", runler)):
         onerilen, degisen = [], []
         kapsam = {x["id"] for x in liste if tur == "run" or kapsamda(x)}
-        for ad in sorted(set(elle[tur]) - kapsam):
-            bulgu.append(("✗", f"etki.json {tur}: pakette olmayan ya da kapsam dışı {ad}"))
+        if kalkan := sorted(set(elle[tur]) - kapsam):  # yama eşyayı kaldırınca günlük iş durmasın; `denetle` ✗ verir
+            bulgu.append(("⚠", f"etki.json {tur}: pakette olmayan ya da kapsam dışı {', '.join(kalkan)}"))
         for x in liste:
             if x["id"] not in kapsam:
                 x["etki"], x["gecici"] = {}, False
@@ -210,7 +210,9 @@ def paket_etkileri(esyalar, runler, metinler, elle=None):
                 degisen.append(x["id"])
             x["etki"], hatalar = coz(tur, ham, sinyal)
             x["gecici"] = ham.get("iz") != iz(sinyal)
-            bulgu += [("✗", f"etki {x['id']}: {h}") for h in hatalar] if x["id"] in elle[tur] else []
+            if hatalar and "iz" in ham and x["gecici"]:  # yazıldıktan sonra kaynak değişti: sinyali kalmayan etki düşer
+                x["etki"] = {k: v for k, v in x["etki"].items() if k in sinyal or k in ham.get("ek", {})} or oneri(tur, sinyal)
+            bulgu += [("⚠" if "iz" in ham and x["gecici"] else "✗", f"etki {x['id']}: {h}") for h in hatalar] if x["id"] in elle[tur] else []
             if tur == "esya":  # yeni yük ya da değişen sayı günlük işi durdurmaz: geçici kalır, oturumda `denetle` ✗ verir
                 x["birikir"], hatalar = birikim(ham, sinyal, metinler[tur].get(x["id"], ""))
                 x["gecici"] |= bool(hatalar)
