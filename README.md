@@ -149,7 +149,7 @@ Kurallar:
 | `etki[]` | metindeki sırayla her miktar: `tur` (`fiz` `buyu` `gercek` `karma`: yarı fiziksel yarı büyü, `iyi` `kalkan`), `taban`, `oran`, `olcu`, `artar` |
 | `oran` | özellik → çarpan: `ad` `ad_ek` `ap` `hp` `hp_ek` `zirh` `zirh_ek` `direnc` `direnc_ek` `mana` `mana_ek` `kritik` `hiz_ek` `yuru_ek` `delme` `hedef_hp` (hedefin azami canı) `yuk` (birikim başına); `_ek`: eşya ve rünle gelen kısım |
 | `olcu` | varsa `taban` yüzdedir, `oran` özelliğin birimi başına yüzde puan: hedefin canı `azami` `simdiki` `eksik`, heronun kendi canı `oz_azami` `oz_simdiki` `oz_eksik`, verilen hasar `verilen` |
-| `kez` `nasil` `yerine` | miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı"); yoksa bir kullanımda bir kez |
+| `kez` `nasil` `yerine` `surer` | miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı"); yoksa bir kullanımda bir kez |
 | `artar` | seviyeyle büyür: seviye 1'den 15'e eklenen; null: kaynak ne kadar olduğunu yazmıyor |
 | `eksik` | yeteneğin bir etkisi okunamadı; uydurulmaz, hesap o yetenekte etikete döner |
 
@@ -168,6 +168,7 @@ Kurallar:
 | `v.33` | `kez` 0,33, `nasil` `saldiri` | temel saldırıların bu payında |
 | `t.5` | `kez` 0,5, `nasil` `tum` | yalnız `verilen` ölçüsünde: bütün hasarın bu payı üzerinden (yarı süre etkinse ,5); `v` ile yazılırsa temel saldırı hasarı, düz sayıyla yeteneğin kendi hasarı üzerinden |
 | `1a` | ayrıca `yerine` | temel saldırının yerine geçer (miktar saldırının kendisini de içerir) |
+| `5y` | ayrıca `surer` | dövüşe yayılır: hedefin 4 saniye ve üstü alanda, ışında ya da çağrının yanında kalması gerekir (hedefe yapışan yanma sayılmaz). Uygulama üç saniyelik tam komboda yarısını sayar |
 
 - **0:** öteki hâl (dönüşmüş biçim, yakın ya da uzak seçenek, dolmuş yük, güçlenmiş kullanım), yalnız yan hedefe işleyen, duvar gibi şart isteyen, ölünce ya da dövüş dışında işleyen, üst sınır. İki biçimli heroda ilk biçim sayılır.
 - **En az ve en çok** ayrı yazılmışsa yarımşar; kenar ve merkez de öyle. "En çok n" vuruşta tek hedefe işleyebilecek kadarı.

@@ -14,8 +14,8 @@ def yetenek(*turler, cd=8):
 
 class KullanimTesti(unittest.TestCase):
     def test_yazim(self):
-        self.assertEqual(kullanim.coz("1,3.75,v.33,t1,2a,0"), [{}, {"kez": 3.75}, {"kez": 0.33, "nasil": "saldiri"}, {"nasil": "tum"},
-                                                               {"kez": 2, "yerine": True}, {"kez": 0}])
+        self.assertEqual(kullanim.coz("1,3.75,v.33,t1,2a,0,5y"), [{}, {"kez": 3.75}, {"kez": 0.33, "nasil": "saldiri"}, {"nasil": "tum"},
+                                                               {"kez": 2, "yerine": True}, {"kez": 0}, {"kez": 5, "surer": True}])
         for bozuk in ("", "x", "1,,2", "-1", "1.", "a", "1 ,2"):
             self.assertIsNone(kullanim.coz(bozuk), bozuk)
 
