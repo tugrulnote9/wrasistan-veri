@@ -17,6 +17,7 @@ python3 metin.py ozet|ekle|denetle             # eşya ve rün açıklamaların�
 python3 pasif.py ozet|ekle|denetle             # eşya ve rün pasiflerinin sayısı (aşağıda "Pasifler")
 python3 yama_notu.py  # resmî yama notlarından taban değer, yetenek, eşya ve rün sayıları (aşağıda "Yama notundan güncelleme")
 python3 oyun.py al DOSYA --yama 7.3 | denetle  # oyunun ekranından okunan değerler (aşağıda "Oyundan okunan değerler")
+python3 yetenek_metin.py al DOSYA --yama 7.4 [HERO…] | ozet HERO… | denetle   # yeteneklerin tam metni (aşağıda "Yetenek açıklamaları")
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
 python3 komsu.py [AD…]                         # sinyalce en yakın üç mühürlü kayıt (aşağıda "Günlük iş")
 python3 prova.py                               # büyük yamanın provası (aşağıda "Büyük yama provası")
@@ -43,7 +44,8 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 | Koridor istatistiği (bütün rütbeler) | ry2x/WildRift-Merged-Stats-Data (`heroStats.json`) |
 | Hero resmi, yama sürümü, yeni hero yoklaması | Çin resmî sitesi (`hero_list.js`) |
 | Yetenek metinleri (etiket sinyali; bu metin pakete girmez), taban değerler, yetenek sayıları | Çin resmî sitesi (`hero/<no>.js`) |
-| Yetenek adı, açıklaması ve simgesi (Türkçe) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); adın yazımı Data Dragon `tr_TR` PC adından |
+| Yetenek açıklaması: oyunun tam metni | `yetenek_metin.json` (kullanıcının oyun videosu, yama 7.3h, 144 hero) |
+| Yetenek adı, simgesi ve kısa özeti (Türkçe; özet yalnız tam metin yokken) | Wild Rift sitesi (`wildrift.leagueoflegends.com/tr-tr/champions/<hero>`); adın yazımı Data Dragon `tr_TR` PC adından |
 | Temel saldırı ve yetenek menzili | League of Legends Wiki (`Module:ChampionDataWR/data`, `Template:WR Data <hero>/<yuva>`); eksiği Data Dragon |
 | Eşya: fiyat, özellikler, alt eşyalar (K-13) | Çin resmî sitesi (`equip/equip.js`); eşlenemeyen eşyada wiki |
 | Eşya ve rün: oyunun ekranından okunan değer ve metin (hepsinin önünde) | `oyun.json` (kullanıcının oyun videosu, yama 7.3, 22.12.2026) |
@@ -85,7 +87,7 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 - **Katman (`not.json`):** `deger`: tür → id → yer → `[nottan önceki, son]`; sıra: kaynak → oyunda okunan → yama notu. Veri "önceki" değerden ayrılırsa düzeltme düşer, ⚠ çıkar, sonraki günlük iş yeniler. Eşya ve rün pasifinin sayısı `metin.json`'un sayı sırasıyla yazılır: açıklama da hesap da aynı sayıyı okur.
 - **Sayıya işlenmeyen satır kaybolmaz:** hesabın saymadığı değişiklik (menzil, yavaşlatma süresi, canavarlara hasar…) `not.json`'un `satir` listesine, son yamanınkiler paketin `yama_notu` alanına ve günlük işin konusuna girer.
 - **Sınama:** `test_not.py` dokuz gerçek notla (7.3a–7.3i). Bütün değerler 7.3a'nın öncesine alınınca 161 değerin 157'si kendiliğinden bugünküne yetişir; kalanı yazılmaz, yanlış yazılan yoktur.
-- **Büyük yama provası (`prova.py`, dosya değiştirmez):** paketi bütün notların, 7.3 büyük yaması dahil, öncesine alıp yeniden işler (24.12.2026: 352 değerin 348'i yetişti, 4'ü yazılmadı, yanlış yok); ardından hero, eşya ve rünü kalkan, eklenen, metni ve koridoru değişen bir kaynakla paket üretir, denetim durdurmamalıdır. Okuyucu, eşleyici ya da denetim değişince koşulur. Eski biçimler için `--notlar DİZİN`.
+- **Büyük yama provası (`prova.py`, dosya değiştirmez):** paketi bütün notların, 7.3 büyük yaması dahil, öncesine alıp yeniden işler (24.12.2026: 413 değerin 407'si yetişti, 6'sı yazılmadı, yanlış yok); ardından hero, eşya ve rünü kalkan, eklenen, metni ve koridoru değişen bir kaynakla paket üretir, denetim durdurmamalıdır. Okuyucu, eşleyici ya da denetim değişince koşulur. Eski biçimler için `--notlar DİZİN`.
 
 **Taban değerler** ayrı tabloyla okunur ve `oyun.json`'un `taban` bölümüne yazılır: hero → alan → `[kaynak, nottaki]` (`{"Irelia":{"ad":[[58,4.55],[62,4.55]],"hiz_taban":[null,0.656]}}`); `menzil` wiki'nin saldırı menzilini düzeltir.
 
@@ -117,7 +119,21 @@ Wiki verisinin bilinen kusurları kuralla giderilir (elle liste yok): sınır gr
 
 ## Yetenekler
 
-`yetenek.py`. Wild Rift'in Türkçe sitesindeki hero sayfası beş yuvanın adını, açıklamasını ve simgesini oyunun yuva sırasıyla verir (PC'den ayrılan heroda da: Shyvana, Wukong); 144 heronun hepsinde tam (21.12.2026). Site adları büyük harfle yazar: aynı adın PC'deki yazımı alınır, yoksa Türkçe başlık yazımına çevrilir. Açıklama olduğu gibi alınır; yalnız etiket, boş satır ve kaçış artığı temizlenir (sayı taşımaz, yamada bayatlamaz). Site okunamazsa, biçimi değişirse ya da bir alan beş yuvada tam değilse paket durmaz; o alan önceki paketten sürer ve ⚠ çıkar. `+` yuvasının adı yoktur.
+`yetenek.py`. Wild Rift'in Türkçe sitesindeki hero sayfası beş yuvanın adını, açıklamasını ve simgesini oyunun yuva sırasıyla verir (PC'den ayrılan heroda da: Shyvana, Wukong); 144 heronun hepsinde tam (21.12.2026). Site adları büyük harfle yazar: aynı adın PC'deki yazımı alınır, yoksa Türkçe başlık yazımına çevrilir. Açıklama (kısa özet) olduğu gibi alınır; yalnız etiket, boş satır ve kaçış artığı temizlenir. Oyunun tam metni okunmuş yetenekte yerini o alır (aşağıda). Site okunamazsa, biçimi değişirse ya da bir alan beş yuvada tam değilse paket durmaz; o alan önceki paketten sürer ve ⚠ çıkar. `+` yuvasının adı yoktur.
+
+### Yetenek açıklamaları
+
+`yetenek_metin.py`, `yetenek_metin.json` (WRAsistan K-68). Pakete giren `yetenek_metin`, oyunun kendi yazısıdır; sayıları canlıdır. Kayıt: hero → `yama` (okunduğu yama) ve yuva → `iz`, `tr`, `sayi`. `tr`deki `{n}`, `sayi`nin n. ögesidir:
+
+- **Yol** (`"etki.0.taban"`, `"etki.0.oran.ad*100"`, `"dolum"`): paketteki yetenek sayısı. Kaynak ya da yama notu değiştirince metin de değişir, elle iş yoktur.
+- **Okunan değer** (`35` ya da `[2,2.5,3,3.5]`): hesabın saymadığı süre, yavaşlatma, menzil. Yama notunda yalnız sayısı değişen satır, sözü ve değeri tutan tek yere yazılır (`not.json`: `"3.metin.1": [eski, yeni]`); metin o nottan sonra okunmuşsa yazılmaz. Satır "Bu yamada" listesinde notun yazısıyla görünmeyi sürdürür.
+
+Kurallar:
+
+- **Bütün kademeler yazılır** (kullanıcının seçimi): "Fiziksel Hasar (40/80/120/160 + %40 Saldırı Gücü)". Oyunun o anki seviye ve eşyayla hesapladığı toplam (66) düşer, formülü kalır. Seviyeyle büyüyen sayı aralığıyla yazılır: "30 ila 226 Can (seviyeye göre)".
+- **İkinci biçimin** (Rek'Sai, Nidalee, Jayce, Rell) metni ilkinin ardına adıyla eklenir; sayıları pakette olmadığından hepsi okunan değerdir.
+- **Mühür (`iz`):** kaynağın sayılar dışındaki özeti. Anlatım değişirse ya da yolun yeri kalmazsa sitenin kısa özeti yazılır, ⚠ çıkar: eski anlatım yeni yeteneğin üstünde durmaz. Yeni heroda da özet durur.
+- **Yeni okuma:** WRAsistan `hero-oku` → `yetenek_metin.py al <hero-metin.txt> --yama 7.4 HERO…` (yalnız değişen herolar: ötekilerin sayısı okundukları yamanındır) → "bakılacak" satırları gözle okunur, yanlış bağlanan `KADEME`ye yazılır → `uret.py` → `denetle`.
 
 ## Sayılar
 

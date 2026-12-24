@@ -16,7 +16,8 @@ from pathlib import Path
 import metin
 
 DOSYA = Path(__file__).parent / "oyun.json"
-SIMGE = {"can": "Can", "SG": "Saldırı Gücü", "YG": "Yetenek Gücü", "mana": "Mana", "zırh": "Zırh", "BD": "Büyü Direnci"}
+SIMGE = {"can": "Can", "SG": "Saldırı Gücü", "YG": "Yetenek Gücü", "mana": "Mana", "zırh": "Zırh", "BD": "Büyü Direnci", "SH": "Saldırı Hızı",
+         "HH": "Hareket Hızı", "KV": "Kritik Vuruş İhtimali", "ZD": "Zırh Delme", "yük": "yük"}
 SAYI = re.compile(r"\d+(?:,\d+)?")
 YETENEK = "yetenek"
 TABAN = "taban"  # yama notundan (yama_notu.py yazar)
@@ -37,7 +38,7 @@ def sade(ham):
         ad = SIMGE[m[1]]
         once = re.split(r"[+.:(\n]|\bartı\b", ham[:m.start()].rstrip(" )"))[-1].split()[-4:]
         sonra = re.split(r"[+.:()\n]|\bartı\b", ham[m.end():])[0].split()[:3]
-        if any(re.search(rf"\b{metin.kucult(ad)}", metin.kucult(" ".join(p))) for p in (once, sonra)):
+        if any(re.search(rf"\b{metin.kucult(" ".join(ad.split()[:2]))}", metin.kucult(" ".join(p))) for p in (once, sonra)):
             return ""
         return metin.kucult(ad) if sonra and sonra[0].startswith("değer") and not once[-1:] == ["İlave"] else ad
     ham = re.sub(r"\[([^\]\s]+)\]", simge, ham)

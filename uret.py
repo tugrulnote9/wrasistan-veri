@@ -34,6 +34,7 @@ import pasif
 import resmi
 import sayi
 import yetenek
+import yetenek_metin
 from ad_ara import yama_sirasi
 
 SEMA = 15
@@ -506,6 +507,7 @@ def uret(klasor, resim_bul=resim_adresleri, etiketler=None, etkiler=None, metinl
     menziller = j("menzil.json", {})
     bulgular += sayi_bulgu + oyun.taban_uygula(paket["herolar"], menziller) + oyun.yetenekler_uygula(paket["herolar"]) + \
         not_esle.heroya(paket["herolar"], notlar)
+    bulgular += yetenek_metin.uygula(paket["herolar"], klasor, notlar)
     bulgular += menzil.uygula(paket["herolar"], menziller, j("dd-menzil.json", {}), onceki.get("herolar"))
     return paket, bulgular + etiket.paket_etiketleri(paket["herolar"], klasor, etiketler, {x["id"] for x in e},
                                                     paket["istatistik"], {x["id"] for x in r if x["yuva"] == 0})

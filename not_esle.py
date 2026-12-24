@@ -250,8 +250,10 @@ class Defter:
         self.kayit = {("hero", h["id"]): copy.deepcopy(h) for h in paket["herolar"]}
         self.kayit |= {(t, x["id"]): copy.deepcopy(x) for t, a in (("esya", "esyalar"), ("run", "runler")) for x in paket[a]}
         self.adlar = {not_sayfa.sade(x["ad"]): x["id"] for x in paket["esyalar"]}
-        self.metin = copy.deepcopy(metinler)  # tür → id → (şablon, sayılar)
+        self.metin = copy.deepcopy(metinler)  # tür → id → (şablon, sayılar); hero → id → yetenek_metin.json kaydı
+        self.yama = None  # işlenen notun yaması; yeteneğin metni ondan sonra okunmuşsa not o metne yazamaz
         self.ilk = {}
+        self.yazilan = 0
         self.beklenen = {}
         self.eskitilen, self.bu_not = {}, {}  # bir not bitince geçer: aynı değeri iki satır yazabilir (pasif ve aktif hasar)
 
@@ -267,18 +269,24 @@ class Defter:
         x = self.kayit[anahtar]
         if anahtar[0] == "hero":
             yuva, yol = yer.split(".", 1)
+            if yol.startswith("metin."):
+                return self._okunan(anahtar[1], yuva)["sayi"][int(yol[6:]) - 1]
             return _al(x["sayi"].get(yuva, {}), yol)
         return x[yer] if yer in ("fiyat", "tarif") else x["ozellik"].get(yer[8:], 0)
 
     def yaz(self, anahtar, yer, deger):
         self.ilk.setdefault((anahtar, yer), self.deger(anahtar, yer))
+        self.yazilan += 1
         kap, n = self._kap(anahtar, yer)
         x = self.kayit[anahtar]
         if kap is not None:
             kap[n] = str(deger)
         elif anahtar[0] == "hero":
             yuva, yol = yer.split(".", 1)
-            _koy(x["sayi"][yuva], yol, deger)
+            if yol.startswith("metin."):
+                self._okunan(anahtar[1], yuva)["sayi"][int(yol[6:]) - 1] = deger
+            else:
+                _koy(x["sayi"][yuva], yol, deger)
         elif yer in ("fiyat", "tarif"):
             x[yer] = deger
         elif deger:
@@ -341,8 +349,47 @@ class Defter:
             aday.append((f"metin.{n}", (e,), (y,)))
         return [aday] if aday else []
 
+    def _okunan(self, hero, yuva):
+        return self.metin.get("hero", {}).get(hero, {}).get("yetenek", {}).get(yuva)
+
+    def _yetenek_metni(self, s):
+        """Yeteneğin açıklamasındaki, hesabın saymadığı sayı (yavaşlatma, süre…): sözü ve nottaki eski ya da yeni değeri tutan tek yer.
+        Satırın durumunu değiştirmez: liste onu notun yazısıyla göstermeyi sürdürür."""
+        yuva = s.alt and not_sayfa.yetenek_yuvasi(self.kayit["hero", s.id], s.alt)
+        kayit = yuva and self._okunan(s.id, yuva)
+        if not kayit:
+            return
+        eski, yeni = not_sayfa.OK.split(s.metin)
+        ad, _, eski = eski.rpartition(": ")
+        e, y = ([("%" in m[0], tuple(_sayi(x) for x in m[0].split("/"))) for m in DIZI.finditer(yan)] for yan in (eski, yeni))
+        if [x for x, _ in e] != [x for x, _ in y] or len({re.sub(r"\s+", "", DIZI.sub("#", yan)) for yan in (eski, yeni)}) > 1:
+            return  # yalnız sayısı değişmiş satır: "%120 → %60 × Kritik Vuruş Hasarı" başka bir anlatımdır
+        # Yolu olan sayı paketten gelir, buradan yazılmaz.
+        yerler = [k for k in metin_yerleri(kayit["tr"], ["0"] * len(kayit["sayi"]), "") if not isinstance(kayit["sayi"][k[0] - 1], str)]
+        anahtar, sozler, yazilacak = ("hero", s.id), _sozcukler(ad), []
+        for (yuzde, once), (_, sonra) in zip(e, y):
+            if once == sonra:
+                continue
+            for yan, deger in ((1, sonra), (0, once)):
+                puan = {n: len(sozler & uzak) + 2 * len(sozler & yakin) + 2 * len(sozler & bitisik) for n, _, birim, uzak, yakin, bitisik in yerler
+                        if birim == yuzde and ayni(self.simdi(anahtar, f"{yuva}.metin.{n}"), deger)}
+                en = [n for n, p in puan.items() if p and p == max(puan.values())]
+                if en:
+                    break
+            if len(en) != 1:
+                return
+            yazilacak.append((f"{yuva}.metin.{en[0]}", yan, once, sonra))
+        if self.yama and any(not yan for _, yan, *_ in yazilacak) and ad_ara.yama_sirasi(self.yama) <= ad_ara.yama_sirasi(self.metin["hero"][s.id]["yama"]):
+            return
+        for yer, yan, once, sonra in yazilacak:
+            if not yan:
+                self.yaz(anahtar, yer, _yaz(sonra))
+            self.bu_not[anahtar, yer] = _yaz(once)
+
     def isle(self, s):
         """Bir satır: durumu; gerekiyorsa değeri yazar."""
+        if s.tur == "hero" and not s.taban:
+            self._yetenek_metni(s)
         adaylar = self.adaylar(s)
         if not adaylar:
             return DISARIDA
@@ -380,12 +427,12 @@ def isle(notlar, paket, metinler, oyunda=None):
     d = Defter(paket, metinler)
     yama, okunan = oyunda or ("", set())
     for _ in range(len(notlar) + 1):
-        d.eskitilen, d.beklenen, durumlar = {}, {}, []
+        d.eskitilen, d.beklenen, d.yazilan, durumlar = {}, {}, 0, []
         for ad, satirlar in reversed(notlar):
-            d.bu_not, d.okunan = {}, okunan if yama and ad_ara.yama_sirasi(ad) <= ad_ara.yama_sirasi(yama) else set()
+            d.bu_not, d.yama, d.okunan = {}, yama and ad, okunan if yama and ad_ara.yama_sirasi(ad) <= ad_ara.yama_sirasi(yama) else set()
             durumlar += [(ad, s, d.isle(s)) for s in reversed(satirlar)]
             d.eskitilen |= d.bu_not
-        if all(x != YAZILDI for _, _, x in durumlar):
+        if not d.yazilan:
             break
     duzeltme = {}
     for (anahtar, yer), ilk in d.ilk.items():
@@ -535,6 +582,8 @@ def heroya(herolar, notlar):
     for h in herolar:
         for yer, (ilk, son) in notlar["deger"].get("hero", {}).get(h["id"], {}).items():
             yuva, yol = yer.split(".", 1)
+            if yol.startswith("metin."):  # okunan metnin sayısı: yetenek_metin.py yazar
+                continue
             if yuva not in h["sayi"] or ("." in yol and _al(h["sayi"][yuva], yol.rsplit(".", 1)[0]) is None):
                 dusen.append(f"{h['id']} {yer}: {ilk} → {son}, yeri yok")
                 continue

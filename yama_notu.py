@@ -22,6 +22,7 @@ import not_sayfa
 import oyun
 import sayi
 import uret
+import yetenek_metin
 
 BASLIK = "tabannitelikler"
 # Satır adı ("Taban …" sözcüğü bazı notlarda düşer) → (paketteki alan, sırası, çarpan): 0 seviye 1 değeri, 1 seviye başına
@@ -149,7 +150,7 @@ def aciklamalar(klasor):
     """tür → id → (açıklama şablonu, sayıları)"""
     kaynak, elle = metin.kaynak_oku(klasor), metin.oku()
     return {t: {i: (k["tr"], metin.SAYI.findall(metin.sec(k, kaynak[t][i]))) for i, k in elle[t].items() if kaynak[t].get(i)}
-            for t in metin.TURLER}
+            for t in metin.TURLER} | {"hero": yetenek_metin.oku()}
 
 
 def satirlari(okunan, paket):
