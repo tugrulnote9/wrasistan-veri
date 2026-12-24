@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Yetenek miktarının dövüşte kaç kez işlediği (README "Kullanım sayısı"): `sayi` miktarlarına `kez`, `nasil`, `yerine`, `surer` yazar.
+"""Yetenek miktarının dövüşte kaç kez işlediği (README "Kullanım sayısı"): `sayi` miktarlarına `kez`, `nasil`, `yerine`, `surer`, `ulti` yazar.
 
 Kullanım: python3 kullanim.py [--kaynak DİZİN] ozet [-n SAYI] [HERO…] | denetle | muhurle
   ozet      yargı bekleyen (ya da adı verilen heroların) yetenekleri: miktarlar, elle yazım, kaynak metin
@@ -19,7 +19,7 @@ from pathlib import Path
 import sayi
 
 DOSYA = Path(__file__).parent / "kullanim.json"
-BIRIM = re.compile(r"([vt]?)(\d+(?:\.\d+)?|\.\d+)([ay]?)")
+BIRIM = re.compile(r"([vt]?)(\d+(?:\.\d+)?|\.\d+)(?:\+(\d+)u)?([ay]?)")
 EK = {"a": "yerine", "y": "surer"}
 NASIL = {"v": "saldiri", "t": "tum"}
 TEKRAR = re.compile(r"每[\d.]*秒|每次|每[颗枚支道层根把发块片段]|每第|每隔|第[二三四]|\d+(?:次|段|发|枚|道|层)|再次|多次|两次")
@@ -42,7 +42,9 @@ def coz(yazim):
         if m[1]:
             x["nasil"] = NASIL[m[1]]
         if m[3]:
-            x[EK[m[3]]] = True
+            x["ulti"] = int(m[3])
+        if m[4]:
+            x[EK[m[4]]] = True
         sonuc.append(x)
     return sonuc
 
