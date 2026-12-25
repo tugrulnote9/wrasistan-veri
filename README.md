@@ -21,6 +21,7 @@ python3 yetenek_metin.py al DOSYA --yama 7.4 [HERO…] | ozet HERO… | denetle 
 python3 sayi.py ozet|denetle                   # hero taban değerleri ve yetenek sayıları (aşağıda "Sayılar")
 python3 komsu.py [AD…]                         # sinyalce en yakın üç mühürlü kayıt (aşağıda "Günlük iş")
 python3 prova.py                               # büyük yamanın provası (aşağıda "Büyük yama provası")
+python3 telefon.py DURUM                       # aynı iş WRAsistan uygulamasının içinde (K-78): durum dosyasına yazar
 python3 gunluk.py                              # günlük yama işi (aşağıda "Günlük iş")
 python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez işlediği (aşağıda "Kullanım sayısı")
 ```
