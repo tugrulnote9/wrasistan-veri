@@ -1,19 +1,10 @@
 {
  "yama": "7.3i",
  "deger": {
-  "esya": {
-   "knights_vow": {"metin.1":[12,10]},
-   "radiant_virtue": {"metin.4":[2.5,2]},
-   "stormsurge": {"fiyat":[2800,2900]}
-  },
   "hero": {
-   "Alistar": {"I.etki.0.artar":[null,196],"I.etki.0.taban":[27,30],"I.etki.1.artar":[null,294],"I.etki.1.taban":[54,45]},
-   "Diana": {"2.etki.1.taban":[[50,70,90,110],[50,80,110,140]]},
-   "Ezreal": {"1.etki.0.oran.ad":[1.35,1.25],"1.etki.0.oran.ap":[0.3,0.4],"2.cd":[10,7],"2.etki.0.oran.ad_ek":[0.6,0.85],"2.etki.0.oran.ap":[[0.75,0.8,0.85,0.9],0.9]},
    "Fizz": {"I.metin.4":[100,85]},
    "Kayle": {"I.metin.11":[575,600],"I.metin.8":[525,550]},
-   "Milio": {"3.etki.0.oran.ap":[0.3,0.4]},
-   "Seraphine": {"1.cd":[[11,9,7,5],[9,8,7,6]],"1.etki.0.taban":[[60,75,90,105],[60,85,110,135]],"3.metin.3":[1,1.2]},
+   "Seraphine": {"3.metin.3":[1,1.2]},
    "Yasuo": {"I.etki.0.artar":[null,553]}
   }
  },
@@ -177,7 +168,9 @@
   {"yama":"7.3i","tur":"hero","id":"Fizz","alt":"DENİZTAŞI ZIPKIN","metin":"Canavarlara Yönelik Hasar: %100 → %85","durum":"hesapta yok"},
   {"yama":"7.3i","tur":"hero","id":"Kayle","alt":"İLAHİ YÜKSELİŞ","metin":"5. Seviyeden İtibaren Saldırı Menzili: 525 → 550","durum":"hesapta yok"},
   {"yama":"7.3i","tur":"hero","id":"Kayle","alt":"İLAHİ YÜKSELİŞ","metin":"13. Seviyeden İtibaren Saldırı Menzili: 575 → 600","durum":"hesapta yok"},
-  {"yama":"7.3i","tur":"hero","id":"Seraphine","alt":"SERT RİTİM","metin":"Yavaşlatma Süresi: 1 sn. → 1,2 sn.","durum":"hesapta yok"}
+  {"yama":"7.3i","tur":"hero","id":"Seraphine","alt":"SERT RİTİM","metin":"Yavaşlatma Süresi: 1 sn. → 1,2 sn.","durum":"hesapta yok"},
+  {"yama":"7.3i","tur":"hero","id":"Alistar","alt":"ZAFER NARASI","metin":"Kendine Yönelik İyileştirme: Seviyeye bağlı olarak 27 ila 160 → Seviyeye bağlı olarak 30 ila 226","durum":"uyuşmuyor"},
+  {"yama":"7.3i","tur":"hero","id":"Alistar","alt":"ZAFER NARASI","metin":"Takım Arkadaşlarına Yönelik İyileştirme: Seviyeye bağlı olarak 54 ila 320 → Seviyeye bağlı olarak 45 ila 339","durum":"uyuşmuyor"}
  ],
  "kacan": [
 
