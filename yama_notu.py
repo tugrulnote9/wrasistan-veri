@@ -52,6 +52,7 @@ YAZIM = {
 OYUNDAN = {
     "7.3h": [("Hwei", "hiz_taban", None, None, 0.658), ("Sylas", "hiz_taban", None, None, 0.645),
             ("RekSai", "hiz_taban", None, None, 0.667), ("RekSai", "hp", 1, 128, 134)],
+    "7.3i": [("Vladimir", "zirh", 0, 34, 32)],  # hiçbir not yazmadı
 }
 SATIR = re.compile(r"([^:→]+?)\s*:\s*(?:(\d+(?:,\d+)?)\s*→\s*)?(\d+(?:,\d+)?)")
 YUVARLAMA = {"hiz": 0.051}  # not üç basamak yazar: kaynağın %1,59'u notta 0,016
