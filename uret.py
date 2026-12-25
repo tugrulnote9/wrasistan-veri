@@ -77,12 +77,12 @@ KAYNAKLAR = {
 
 # ── indirme ──────────────────────────────────────────────────────────────
 
-def getir(adres, deneme=4, bekle=time.sleep):
+def getir(adres, deneme=4, bekle=time.sleep, sure=60):
     """Adresi okur; geçici ağ hatasında (bağlantı sıfırlama, zaman aşımı, 5xx) artan beklemeyle yeniden dener."""
     istek = urllib.request.Request(adres, headers={"User-Agent": "wrasistan-veri (github.com/tugrulnote9)"})
     for kalan in range(deneme - 1, -1, -1):
         try:
-            with urllib.request.urlopen(istek, timeout=60) as yanit:
+            with urllib.request.urlopen(istek, timeout=sure) as yanit:
                 return yanit.read()
         except urllib.error.HTTPError as hata:
             if hata.code < 500 or not kalan:
