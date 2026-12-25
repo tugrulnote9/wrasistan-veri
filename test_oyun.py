@@ -115,6 +115,12 @@ class YetenekTesti(unittest.TestCase):
         self.assertIn("Vex 1 cd 7 → 9", bulgu[0][1])
         self.assertIn("etki.0.taban 1 → None", bulgu[0][1])
 
+    def test_kaynak_ondaligi_atinca_oyundaki_kalir(self):
+        """Kaynak 25.12.2026'da ondalığı atmaya başladı (Lulu 3: 9,5 → 9): yamada değişen değer değildir."""
+        for simdi, beklenen, yazdi in (([10, 9, 9, 8], [10, 9.5, 9, 8.5], True), ([10, 9, 8, 8], [10, 9, 8, 8], None), (10, [10, 9.5, 9, 8.5], None)):
+            kap = {"cd": simdi}
+            self.assertEqual((oyun._duzelt(kap, "cd", 11, [10, 9.5, 9, 8.5]), kap["cd"]), (yazdi, beklenen if yazdi else simdi))
+
     def test_kaynak_yetismisse_uyari_yok(self):
         h, bulgu = self.dene({"cd": 6.5}, {"cd": [7, 6.5]})
         self.assertEqual((h["sayi"]["1"], bulgu), ({"cd": 6.5}, []))

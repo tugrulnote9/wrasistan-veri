@@ -10,6 +10,13 @@ UZAK = 3000
 MENZILLI = 350  # temel saldırısı bundan uzağa giden hero menzillidir
 MODUL = "Module:ChampionDataWR/data"
 
+# Kaynağın yazdığı sayı kullanma uzaklığıdır; bu yetenekler başka yerden vurur (WRAsistan K-74): topun, taretin ya da atılmanın
+# vardığı yerden, uzayan ışınla ya da güçlenen temel saldırıyla. Hero → yuva → vurabildiği uzaklık; kaynakla büyüğü kalır.
+UZAKTAN = {
+    "Ahri": {"4": 600}, "Ashe": {"1": 625}, "Ezreal": {"3": 750}, "Heimerdinger": {"1": 875}, "Kindred": {"1": 500, "3": 500},
+    "Orianna": {"2": 1050, "4": 1235}, "TwistedFate": {"2": 550}, "Viktor": {"3": 1025},
+}
+
 
 def saldiri(modul):
     """Wiki hero tablosu (Lua) → {resmî no: (wiki adı, saldırı menzili)}."""
@@ -53,5 +60,6 @@ def uygula(herolar, wiki, pc, onceki=None):
         for y, m_pc in zip(YUVALAR, p[1:]):
             m, kesin = yetenek(w.get(y, ""))
             gecerli = EN_AZ <= m_pc < UZAK or m_pc >= UZAK and y == YUVALAR[-1] and v >= MENZILLI
-            h["menzil"][y] = m if kesin else min(m_pc, DUNYA) if gecerli else m or v
+            m = m if kesin else min(m_pc, DUNYA) if gecerli else m or v
+            h["menzil"][y] = max(m, UZAKTAN.get(h["id"], {}).get(y, 0))
     return [("⚠", f"menzili bilinmeyen {len(eksik)} hero: {', '.join(eksik)}")] if eksik else []

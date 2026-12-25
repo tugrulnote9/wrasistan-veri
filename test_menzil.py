@@ -51,6 +51,12 @@ class MenzilTesti(unittest.TestCase):
         self.assertEqual(uygula({"1": {"v": 0}}, {"annie": [525, 500, 0, 4294967295, 4294967295]})[0],
                          {"v": 525, "1": 500, "2": 525, "3": 525, "4": menzil.DUNYA})
 
+    def test_uzaktan_vuran_yetenek(self):
+        """Orianna'nın topu: sayı yarıçaptan değil topun vardığı yerden; kaynakta büyüğü varsa o kalır."""
+        h = {"id": "Orianna", "no": 1}
+        menzil.uygula([h], {"1": {"v": 550, "1": "|range = 825", "2": "|effect radius = 225"}}, {"orianna": [550, 825, 0, 1120, 2000]})
+        self.assertEqual(h["menzil"], {"v": 550, "1": 825, "2": 1050, "3": 1120, "4": 2000})
+
     def test_kaynak_yoksa_onceki_paket(self):
         eski = {"v": 550}
         self.assertEqual(uygula({}, {}, [{"id": "Annie", "menzil": eski}]), (eski, []))

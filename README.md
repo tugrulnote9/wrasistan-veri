@@ -75,6 +75,8 @@ python3 kullanim.py ozet|denetle|muhurle       # miktarın dövüşte kaç kez i
 - **`al`** okuma dosyasını (`{"esyalar":[{id,fiyat,ozellik,metin}],"runler":[{id,metin}]}`) alır, sayıları kaynağa bağlar (`bagla`: değer, sonra birim, sonra eldeki sıra). Bağlanamayan sayı ✗: `duzelt` ya da `ek` yazılır, `al` yinelenir.
 - **`denetle`** paketi okumayla karşılaştırır: aynı yamada her fark ✗. Paket yeni yamaya geçmişse farklar ⚠: yeniden okunacakların listesi.
 
+Kaynak oyundaki değerin ondalığını atmışsa (9,5 → 9) değer değişmiş sayılmaz, oyundan okunan yazılır (25.12.2026).
+
 ## Yama notundan güncelleme
 
 `yama_notu.py` (WRAsistan K-59, K-64). Resmî dosyalar küçük yamaların gerisinde kalır; resmî Türkçe yama notu hepsini yazar. Komut kaynağın yamasından bugüne yayımlanmış bütün notları (7.3, 7.3a… 7.3i) sırayla işler, düzeltmeleri her seferinde baştan kurar. Kaynak 7.3 derken paket son işlenen notun adını taşır (`7.3i`); kaynak 7.4'e geçince pencere 7.4'ten başlar. Elle iş yoktur.
@@ -228,7 +230,7 @@ Sıra: `pasif.py ozet` (yargı bekleyenlerin kaynağı ve açıklaması) → sat
 
 ## Menzil
 
-`menzil.py`. `menzil`: `v` temel saldırının, `1`–`4` yeteneğin ulaştığı uzaklık (oyun birimi; 25000 bütün harita). Resmî dosyada menzil yok. Sıra: wiki'nin yetenek şablonu (`range`, `target range`), Data Dragon'un PC menzili, wiki'nin etki yarıçapı, temel saldırı menzili. PC'nin 3000 ve üstü sayısı çoğu kez "menzilsiz" demektir: yalnız menzilli heronun ultisinde alınır. **Görüş:** PC menzili Wild Rift'inkine yakındır, birebir değildir (Annie'nin temel saldırısı PC'de 625, burada 550).
+`menzil.py`. `menzil`: `v` temel saldırının, `1`–`4` yeteneğin ulaştığı uzaklık (oyun birimi; 25000 bütün harita). Resmî dosyada menzil yok. Sıra: wiki'nin yetenek şablonu (`range`, `target range`), Data Dragon'un PC menzili, wiki'nin etki yarıçapı, temel saldırı menzili. PC'nin 3000 ve üstü sayısı çoğu kez "menzilsiz" demektir: yalnız menzilli heronun ultisinde alınır. Topundan, taretinden ya da atıldığı yerden vuran yeteneğin kaynaktaki sayısı kullanma uzaklığıdır; vurabildiği uzaklık `UZAKTAN` tablosundadır, büyüğü yazılır (Orianna 2: 225 → 1050). **Görüş:** tablonun sayıları PC'den türetildi; PC menzili Wild Rift'inkine yakındır, birebir değildir (Annie'nin temel saldırısı PC'de 625, burada 550).
 
 ## Etiketler
 

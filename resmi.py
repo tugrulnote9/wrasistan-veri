@@ -60,8 +60,19 @@ def _alanlar(kayit):
 
 def esle(esyalar, tablo, liste):
     """Paket id → resmî kayıt. Kimlik eşlemesi hiçbir tanıkla tutmuyorsa (wiki kimliği yanlış) bırakılır."""
-    resmi = {c["equipId"]: c for c in liste if c["type"] not in ATLA}
-    anahtarlar = {i: set(ozellik(c)) for i, c in resmi.items()}
+    resmi, anahtarlar = {}, {}
+    kimlikler = {str(e.get("id")) for e in tablo.values()}
+    for c in liste:
+        if c["type"] in ATLA:
+            continue
+        try:
+            anahtarlar[c["equipId"]] = set(ozellik(c))
+        except ValueError:
+            # Eğlence kipinin eşyası (24.12.2026: 2902, bütün özellikler +%10 fiziksel emme): dükkânda yok, paketi durdurmaz.
+            if c["equipId"] in kimlikler:
+                raise
+            continue
+        resmi[c["equipId"]] = c
     kimlige = defaultdict(list)
     for e in esyalar:
         kimlige[str(tablo[e["ad_en"]].get("id"))].append(e)

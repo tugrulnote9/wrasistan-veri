@@ -91,11 +91,23 @@ def deger(s, yol):
     return None if kap is None else kap.get(son)
 
 
+def _tamsayisi(simdi, yeni):
+    """[simdi], [yeni]nin ondalığı atılmış hâli mi: kaynak 25.12.2026'da ondalığı atmaya başladı (Tryndamere 1: 10,5 → 10 sn.)."""
+    def l(x):
+        return x if isinstance(x, list) else [x]
+    a, b = l(simdi), l(yeni)
+    return len(a) == len(b) and a != b and all(isinstance(x, (int, float)) and isinstance(y, (int, float)) and x == int(y) for x, y in zip(a, b))
+
+
 def _duzelt(kap, son, eski, yeni):
-    """Kaynağın değeri [eski] ise [yeni]yi yazar (null: siler). Döner: yazdı mı; None: kaynak başka bir değere geçmiş."""
+    """Kaynağın değeri [eski] ya da oyundakinin tam sayısıysa [yeni]yi yazar (null: siler). Döner: yazdı mı; None: kaynak başka bir
+    değere geçmiş."""
     simdi = None if kap is None else kap.get(son)
     if simdi == yeni:  # kaynak yetişmiş
         return False
+    if _tamsayisi(simdi, yeni):
+        kap[son] = yeni
+        return True
     if kap is None or simdi != eski:
         return None
     if yeni is None:

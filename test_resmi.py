@@ -47,6 +47,13 @@ class EsyaTesti(unittest.TestCase):
         self.assertEqual({k: c["equipId"] for k, c in e.items()},
                          {"kilic": "1", "gozyasi": "2", "manamune": "3", "muramana": "4"})
 
+    def test_dukkanda_olmayan_esya_paketi_durdurmaz(self):
+        """Eğlence kipinin eşyasındaki yeni özellik günlük işi durdurdu (24.12.2026); dükkândakinde yine durdurur."""
+        paket, liste = [paket_esya("kilic", 350, {"ad": 10})], [esya("1", 350, "攻击力 +12 攻击力"), esya("2902", 2000, "物理吸血 +10% 物理吸血")]
+        self.assertEqual(list(resmi.esle(paket, {"kilic": {"id": 1}}, liste)), ["kilic"])
+        with self.assertRaisesRegex(ValueError, "tanınmayan özellik"):
+            resmi.esle(paket, {"kilic": {"id": 1}, "kasik": {"id": 2902}}, liste)
+
     def test_donusen_esya_asil_esyanin_kaydini_fiyatla_kapamaz(self):
         tablo = {"kilic": {"id": 1}, "manamune": {"id": 3}, "muramana": {"id": 3}}
         paket = [paket_esya("kilic", 350, {"ad": 10}),
